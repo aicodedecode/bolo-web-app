@@ -1,139 +1,253 @@
-/* Unified ASR Engine for Bolo.
- * 1. Checks if vendor/tinyasr/tinyasr.wasm is installed + pack is cached -> uses TinyASR WASM worker.
- * 2. Otherwise falls back cleanly to browser Web Speech API so live dictation works immediately.
+/* Bolo speech engine.
+ * 1. TinyASR (WebAssembly, fully offline) once the chosen language's model is downloaded: live streaming dictation
+ *    from the mic (AudioWorklet -> 16 kHz chunks -> worker) and full-context transcription of uploaded files.
+ * 2. Otherwise the browser's Web Speech API for live dictation (needs internet in Chrome; Bolo does not open the mic
+ *    itself in this mode, because on Android the two can't share the microphone).
  */
 
-import { LANGUAGE_PACKS, readCachedPack } from './packs.js';
-import { recommendedThreadCount } from './threads.js';
+import { getPack, normalizePackId, readCachedPack, readCachedFile, isPackCached, VAD_FILE, PARA_FILE } from './packs.js';
 import { decodeAudioFileToPCM } from './helper.js';
+import { wordsToText } from './tinyasr-core.js';
 
-export async function hasTinyASRWasm() {
-  try {
-    const res = await fetch('./vendor/tinyasr/tinyasr.wasm', { method: 'HEAD' });
-    return res.ok;
-  } catch {
-    return false;
+const WASM_DIR = new URL('../../vendor/tinyasr/', import.meta.url);
+let wasmCheck = null;
+
+export function hasTinyASRWasm() {
+  if (!wasmCheck) {
+    wasmCheck = (async () => {
+      if (typeof WebAssembly !== 'object' || typeof DecompressionStream === 'undefined') return false;
+      try {
+        const res = await fetch(new URL('tinyasr.wasm', WASM_DIR), { method: 'HEAD', cache: 'no-store' });
+        return res.ok;
+      } catch {
+        return false;
+      }
+    })();
   }
+  return wasmCheck;
 }
+
+async function fetchWasm() {
+  // relaxed-SIMD build where the browser supports it (faster, same results), else the plain SIMD build
+  try {
+    const r = await fetch(new URL('tinyasr-relaxed.wasm', WASM_DIR));
+    if (r.ok) {
+      const b = await r.arrayBuffer();
+      if (WebAssembly.validate(b)) return b;
+    }
+  } catch { /* fall through */ }
+  const r = await fetch(new URL('tinyasr.wasm', WASM_DIR));
+  if (!r.ok) throw new Error(`TinyASR engine missing (${r.status})`);
+  const b = await r.arrayBuffer();
+  if (!WebAssembly.validate(b)) throw new Error('This browser cannot run the TinyASR engine (needs WebAssembly SIMD).');
+  return b;
+}
+
+const WORKLET = `class P extends AudioWorkletProcessor{constructor(){super();this.r=sampleRate/16000;this.t=0;this.p=0;this.q=0;this.o=[]}
+process(i){const c=i[0]&&i[0][0];if(!c)return true;const r=this.r,n=c.length,x=new Float32Array(n);
+for(let j=0;j<n;j++){const a=j>0?c[j-1]:this.p,b=c[j],d=j+1<n?c[j+1]:c[j];x[j]=r>=2?(a+b+d)/3:b}
+let t=this.t;while(t<n-1){const k=Math.floor(t),f=t-k,a=k<0?this.q:x[k];this.o.push(a+(x[k+1]-a)*f);t+=r}
+this.t=t-n;this.p=c[n-1];this.q=x[n-1];
+if(this.o.length>=640){const o=Float32Array.from(this.o);this.o=[];this.port.postMessage(o,[o.buffer])}return true}}
+registerProcessor("bolo-16k",P)`;
 
 export class SpeechEngine {
   constructor() {
     this.mode = 'idle'; // 'tinyasr' | 'webspeech' | 'none'
     this.worker = null;
+    this.workerReady = null;
+    this.loadedFile = null;
+    this.reqId = 0;
     this.recognition = null;
-    this.pendingReq = 0;
+    this.live = null;
   }
 
   async detectMode(packId) {
-    const hasWasm = await hasTinyASRWasm();
-    if (hasWasm) {
-      const bytes = await readCachedPack(packId);
-      if (bytes) {
-        this.mode = 'tinyasr';
-        return 'tinyasr';
-      }
-    }
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SR) {
-      this.mode = 'webspeech';
-      return 'webspeech';
-    }
-    this.mode = 'none';
-    return 'none';
+    if ((await hasTinyASRWasm()) && (await isPackCached(packId))) return (this.mode = 'tinyasr');
+    if (window.SpeechRecognition || window.webkitSpeechRecognition) return (this.mode = 'webspeech');
+    return (this.mode = 'none');
   }
 
-  async ensureWorker(packId, keywords = []) {
-    if (this.worker) return;
-    const modelBytes = await readCachedPack(packId);
-    if (!modelBytes) throw new Error('Selected language pack is not downloaded yet.');
-    this.worker = new Worker('./js/asr/worker.js', { type: 'module' });
-
-    await new Promise((resolve, reject) => {
-      const requestId = ++this.pendingReq;
+  /* ---- worker plumbing ---- */
+  _request(msg, transfer = [], { onStatus, onProgress, until = ['ready', 'loaded', 'started', 'stopped', 'result'] } = {}) {
+    const requestId = ++this.reqId;
+    return new Promise((resolve, reject) => {
       const onMsg = (e) => {
-        if (e.data.requestId !== requestId) return;
+        const d = e.data;
+        if (d.requestId !== requestId) return;
+        if (d.type === 'status') { onStatus?.(d.status); return; }
+        if (d.type === 'progress') { onProgress?.(d.progress); return; }
         this.worker.removeEventListener('message', onMsg);
-        if (e.data.type === 'ready') resolve();
-        else reject(new Error(e.data.error || 'Failed to initialize TinyASR'));
+        if (d.type === 'error') reject(new Error(d.error));
+        else if (until.includes(d.type)) resolve(d);
       };
       this.worker.addEventListener('message', onMsg);
-      this.worker.postMessage({
-        type: 'init',
-        requestId,
-        payload: { modelBytes, threads: recommendedThreadCount(), keywords }
-      });
+      this.worker.postMessage({ ...msg, requestId }, transfer);
     });
   }
 
-  startWebSpeech(packId, { onPartial, onFinal, onError } = {}) {
+  async _ensureWorker() {
+    if (!this.workerReady) {
+      this.workerReady = (async () => {
+        this.worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+        this.worker.addEventListener('error', (e) => console.error('TinyASR worker error', e.message || e));
+        const wasm = await fetchWasm();
+        await this._request({ type: 'init', wasm }, [wasm]);
+      })().catch((err) => {
+        this.workerReady = null;
+        this.worker?.terminate();
+        this.worker = null;
+        throw err;
+      });
+    }
+    return this.workerReady;
+  }
+
+  async ensureModel(packId, onStatus) {
+    const pack = getPack(packId);
+    await this._ensureWorker();
+    if (this.loadedFile === pack.file) return pack;
+    if (this.loading?.file === pack.file) { onStatus?.('Loading speech model…'); await this.loading.p; return pack; }
+    const p = this._loadModel(pack, onStatus);
+    this.loading = { file: pack.file, p };
+    try { await p; } finally { if (this.loading?.p === p) this.loading = null; }
+    return pack;
+  }
+
+  async _loadModel(pack, onStatus) {
+    onStatus?.('Loading speech model…');
+    const [model, vad, para] = await Promise.all([
+      readCachedPack(pack.id),
+      readCachedFile(VAD_FILE),
+      readCachedFile(PARA_FILE)
+    ]);
+    if (!model || !vad) throw new Error(`The ${pack.label} model is not downloaded yet. Download it in Settings.`);
+    const transfer = [model.buffer, vad.buffer].concat(para ? [para.buffer] : []);
+    await this._request({ type: 'model', file: pack.file, model, vad, para }, transfer, { onStatus });
+    this.loadedFile = pack.file;
+  }
+
+  /* ---- TinyASR live dictation on an already-open mic stream ---- */
+  async startLive(stream, packId, { keywords = [], onPartial, onStatus } = {}) {
+    const pack = await this.ensureModel(packId, onStatus);
+    await this._request({ type: 'start', file: pack.file, lang: pack.lang, keywords });
+
+    const committed = [];
+    let partial = [];
+    const emit = () => onPartial?.(wordsToText(committed.concat(partial)));
+    const onEvents = (e) => {
+      if (e.data.type !== 'events') return;
+      for (const ev of e.data.ev) {
+        if (ev.type === 'commit') { committed.push(...ev.words); partial = []; }
+        else if (ev.type === 'replace') { committed.splice(0, committed.length, ...ev.words); partial = []; }
+        else if (ev.type === 'partial') partial = [...(ev.open || []), ...(ev.tail || [])];
+      }
+      emit();
+    };
+    this.worker.addEventListener('message', onEvents);
+
+    const ctx = new AudioContext();
+    const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
+    try {
+      await ctx.audioWorklet.addModule(url);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+    const src = ctx.createMediaStreamSource(stream);
+    const node = new AudioWorkletNode(ctx, 'bolo-16k');
+    node.port.onmessage = (ev) => {
+      const pcm = ev.data;
+      this.worker.postMessage({ type: 'audio', pcm }, [pcm.buffer]);
+    };
+    src.connect(node);
+    if (ctx.state === 'suspended') await ctx.resume();
+    this.live = { ctx, src, node, onEvents, committed, getText: () => wordsToText(committed.concat(partial)) };
+  }
+
+  async stopLive() {
+    const live = this.live;
+    if (!live) return '';
+    this.live = null;
+    try { live.src.disconnect(); live.node.port.onmessage = null; } catch { /* ignore */ }
+    live.ctx.close().catch(() => {});
+    await this._request({ type: 'stop' });
+    this.worker.removeEventListener('message', live.onEvents);
+    return wordsToText(live.committed) || live.getText();
+  }
+
+  /* ---- Web Speech fallback ---- */
+  startWebSpeech(packId, { onPartial, onError } = {}) {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {
-      if (onError) onError(new Error('Web Speech API is not supported in this browser.'));
-      return;
+      onError?.(new Error('Live dictation is not supported in this browser. Download a language model in Settings.'));
+      return false;
     }
-    const pack = LANGUAGE_PACKS.find((p) => p.id === packId);
-    const rec = new SR();
-    rec.continuous = true;
-    rec.interimResults = true;
-    rec.lang = pack?.langCode || 'en-US';
-
-    let finalText = '';
-    rec.onresult = (event) => {
-      let interim = '';
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const chunk = event.results[i][0].transcript;
-        if (event.results[i].isFinal) {
-          finalText += chunk + ' ';
-          if (onFinal) onFinal(finalText.trim());
-        } else {
-          interim += chunk;
+    const pack = getPack(packId);
+    const state = { finalText: '', interim: '', active: true, rec: null };
+    const begin = () => {
+      const rec = new SR();
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.lang = pack?.langCode || 'en-IN';
+      rec.onresult = (event) => {
+        let interim = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const chunk = event.results[i][0].transcript;
+          if (event.results[i].isFinal) state.finalText += chunk.trim() + ' ';
+          else interim += chunk;
         }
-      }
-      if (onPartial) onPartial((finalText + interim).trim());
+        state.interim = interim;
+        onPartial?.((state.finalText + interim).trim());
+      };
+      rec.onerror = (event) => {
+        if (['no-speech', 'aborted'].includes(event.error)) return;
+        state.active = false;
+        const hint = {
+          'not-allowed': 'Microphone permission was denied.',
+          'audio-capture': 'No microphone available.',
+          network: 'Web Speech needs internet. Download a language model in Settings for offline dictation.'
+        }[event.error];
+        onError?.(new Error(hint || `Speech recognition error: ${event.error}`));
+      };
+      // Android Chrome ends a "continuous" session after each pause: keep it going until the user stops
+      rec.onend = () => {
+        if (state.interim) { state.finalText += state.interim.trim() + ' '; state.interim = ''; }
+        if (state.active) { try { begin(); } catch { /* ignore */ } }
+      };
+      rec.start();
+      state.rec = rec;
     };
-    rec.onerror = (event) => {
-      if (event.error !== 'no-speech' && event.error !== 'aborted' && onError) {
-        onError(new Error(`Speech recognition error: ${event.error}`));
-      }
-    };
-    rec.start();
-    this.recognition = rec;
+    begin();
+    this.recognition = state;
+    return true;
   }
 
   stopWebSpeech() {
-    if (this.recognition) {
-      try {
-        this.recognition.stop();
-      } catch {
-        /* ignore */
-      }
-      this.recognition = null;
-    }
+    const s = this.recognition;
+    if (!s) return '';
+    this.recognition = null;
+    s.active = false;
+    try { s.rec?.stop(); } catch { /* ignore */ }
+    return (s.finalText + s.interim).trim();
   }
 
-  async transcribeBlobOrFile(blobOrFile, packId, keywords = []) {
-    const hasWasm = await hasTinyASRWasm();
-    if (!hasWasm) {
-      throw new Error(
-        'Offline file transcription requires TinyASR WASM binaries in vendor/tinyasr/. See vendor/tinyasr/README.md.'
-      );
+  /* ---- whole file / recording ---- */
+  async transcribeBlobOrFile(blobOrFile, packId, keywords = [], { onProgress, onStatus } = {}) {
+    if (!(await hasTinyASRWasm())) throw new Error('This browser cannot run offline transcription.');
+    if (!(await isPackCached(packId))) {
+      throw new Error(`Download the ${getPack(packId).label} model in Settings to transcribe files offline.`);
     }
-    await this.ensureWorker(packId, keywords);
+    const pack = await this.ensureModel(packId, onStatus);
+    onStatus?.('Decoding audio…');
     const pcm = await decodeAudioFileToPCM(blobOrFile, 16000);
-    return new Promise((resolve, reject) => {
-      const requestId = ++this.pendingReq;
-      const onMsg = (e) => {
-        if (e.data.requestId !== requestId) return;
-        this.worker.removeEventListener('message', onMsg);
-        if (e.data.type === 'result') resolve(e.data.text || '');
-        else reject(new Error(e.data.error || 'Transcription failed'));
-      };
-      this.worker.addEventListener('message', onMsg);
-      this.worker.postMessage({
-        type: 'transcribe',
-        requestId,
-        payload: { pcm, sampleRate: 16000 }
-      });
-    });
+    onStatus?.('Transcribing locally…');
+    const d = await this._request(
+      { type: 'file', file: pack.file, lang: pack.lang, pcm, keywords },
+      [pcm.buffer],
+      { onProgress }
+    );
+    return d.text || '';
   }
 }
+
+export { normalizePackId };

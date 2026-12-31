@@ -1,18 +1,10 @@
-# TinyASR WASM Binaries
+# TinyASR WebAssembly engine
 
-This sandbox has no internet access, so compiled WASM binaries are not bundled in the zip.
+`tinyasr.wasm` and `tinyasr-relaxed.wasm` are the single-threaded WebAssembly builds of
+[tinyasr](https://github.com/dkaraush/tinyasr) (`web/` in that repo, built by its `web/build.sh`), Apache-2.0 (see `LICENSE`).
+Bolo calls their C API (`include/tinyasr.h`) directly from `js/asr/tinyasr-core.js` inside a Web Worker.
 
-## Quick Build (1 command on your computer)
-With `git`, `cmake`, and Emscripten (`emsdk`) installed:
+Language models (`*.tzf.gz`), Silero VAD and `tinypar` are downloaded on demand from
+https://huggingface.co/TelegramMessenger/TinyASR and kept in the browser's Cache API.
 
-```bash
-bash scripts/build_tinyasr_wasm.sh
-```
-
-This builds and copies:
-- `vendor/tinyasr/tinyasr.js` (ES module exporting `createTinyASR({ modelBytes, threads, keywords })` or default factory)
-- `vendor/tinyasr/tinyasr.wasm` (compiled WASM binary from `https://github.com/dkaraush/tinyasr`)
-
-## Automatic Behavior
-- **With WASM present + language pack cached:** Bolo decompresses `.tzf.gz` locally with `DecompressionStream('gzip')` inside a Web Worker and runs 100% offline speech recognition.
-- **Without WASM present:** Bolo automatically falls back to the browser's built-in Web Speech API (`SpeechRecognition`) so live dictation still works immediately in Chrome/Edge.
+To rebuild the engine yourself: `bash scripts/build_tinyasr_wasm.sh` (needs Rust with the wasm32 target).

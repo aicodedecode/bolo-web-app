@@ -12,7 +12,7 @@ export async function decodeAudioFileToPCM(file, targetSampleRate = 16000) {
     source.connect(offline.destination);
     source.start(0);
     const rendered = await offline.startRendering();
-    return rendered.getChannelData(0);
+    return new Float32Array(rendered.getChannelData(0));
   } finally {
     await ctx.close();
   }

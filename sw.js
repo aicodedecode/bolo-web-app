@@ -1,5 +1,5 @@
-/* Service Worker for Bolo v0.7 */
-const CACHE_NAME = 'bolo-shell-v0.7';
+/* Service Worker for Bolo v0.8 */
+const CACHE_NAME = 'bolo-shell-v0.8';
 const APP_SHELL = [
   './',
   './index.html',
@@ -19,7 +19,10 @@ const APP_SHELL = [
   './js/asr/worker.js',
   './js/asr/threads.js',
   './js/asr/helper.js',
-  './js/asr/packs.js'
+  './js/asr/packs.js',
+  './js/asr/tinyasr-core.js',
+  './vendor/tinyasr/tinyasr.wasm',
+  './vendor/tinyasr/tinyasr-relaxed.wasm'
 ];
 
 self.addEventListener('install', (event) => {

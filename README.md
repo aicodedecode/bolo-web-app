@@ -23,11 +23,13 @@ Open `http://localhost:8080` in Chrome or Edge.
 - `js/cleanup.js` — Deterministic filler cleanup, personal dictionary, rule-based formatting
 - `js/prompts.js` — Prompts for 5 note modes, daily journal prompts, cited Ask, weekly reflection
 - `js/llm.js` — Pluggable AI layer (`off`, `webllm` Qwen2.5 1.5B, or OpenAI-compatible/Ollama)
-- `js/asr/packs.js` — 20 Hugging Face TinyASR packs cached via Cache API
+- `js/asr/packs.js` — 30 TinyASR languages mapped to the real Hugging Face model files, cached via Cache API
 - `js/asr/threads.js` — `crossOriginIsolated` + thread detection
 - `js/asr/helper.js` — Audio decoding to 16 kHz mono PCM, duration formatter, MIME picker
-- `js/asr/worker.js` — TinyASR WASM Web Worker bridge
-- `js/asr/engine.js` — Uses TinyASR WASM when binaries are present in `vendor/tinyasr/`, with automatic Web Speech API fallback for immediate live dictation testing
+- `js/asr/tinyasr-core.js` — JS binding over the TinyASR WebAssembly C API (live sessions + file transcription)
+- `js/asr/worker.js` — Web Worker that runs TinyASR off the main thread
+- `js/asr/engine.js` — Offline TinyASR live dictation (AudioWorklet → 16 kHz → worker) once a language model is downloaded; Web Speech API fallback otherwise
+- `vendor/tinyasr/` — bundled TinyASR WebAssembly engine (Apache-2.0)
 - `.github/workflows/pages.yml` — Static GitHub Pages deploy workflow
 - `DESIGN.md` — Theme tokens and antislop guidelines
 

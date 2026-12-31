@@ -1,67 +1,67 @@
-/* Web Worker bridge for TinyASR WASM inference (v0.7).
- * Handles native gzip decompression for Hugging Face .tzf.gz packs via
- * DecompressionStream('gzip'), then initializes TinyASR WASM off the main thread.
+/* TinyASR Web Worker (module). Runs the WebAssembly recognizer off the main thread.
+ * Messages in:
+ *   {type:'init', requestId, wasm}                         -> {type:'ready'}
+ *   {type:'model', requestId, file, model, vad, para}      -> {type:'loaded'}   (gzipped or plain bytes)
+ *   {type:'start', requestId, file, lang, keywords}        -> {type:'started'}  then 'events' per audio chunk
+ *   {type:'audio', pcm}                                    -> {type:'events', ev}
+ *   {type:'stop', requestId}                               -> {type:'events', ev, final:true} + {type:'stopped'}
+ *   {type:'file', requestId, file, lang, pcm, keywords}    -> {type:'progress'} ... {type:'result', text}
  */
+import { TinyASR, wordsToText } from './tinyasr-core.js';
 
-let asrInstance = null;
+let asr = null;
+let session = null;
 
-async function decompressIfGzip(bytes) {
-  // Check gzip magic header: 0x1f, 0x8b
-  if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
-    if (typeof DecompressionStream === 'undefined') {
-      throw new Error('This browser does not support DecompressionStream("gzip").');
-    }
-    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-    const ab = await new Response(stream).arrayBuffer();
-    return new Uint8Array(ab);
-  }
-  return bytes;
+async function gunzip(bytes) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (b.length < 2 || b[0] !== 0x1f || b[1] !== 0x8b) return b;
+  const stream = new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+function stopSession() {
+  if (!session) return [];
+  let ev = [];
+  try { ev = session.finish(); } finally { session.free(); session = null; }
+  return ev;
 }
 
 self.onmessage = async (event) => {
-  const { type, payload, requestId } = event.data || {};
+  const m = event.data || {};
+  const { requestId } = m;
   try {
-    if (type === 'init') {
-      self.postMessage({ type: 'status', requestId, status: 'Decompressing language pack…' });
-      const rawBytes = await decompressIfGzip(payload.modelBytes);
-
-      self.postMessage({ type: 'status', requestId, status: 'Loading TinyASR WASM module…' });
-      const mod = await import('../../vendor/tinyasr/tinyasr.js');
-      const factory = mod.createTinyASR || mod.default;
-      if (typeof factory !== 'function') {
-        throw new Error('vendor/tinyasr/tinyasr.js must export createTinyASR() or default factory.');
-      }
-
-      asrInstance = await factory({
-        modelBytes: rawBytes,
-        threads: payload.threads || 1,
-        keywords: payload.keywords || []
-      });
-
+    if (m.type === 'init') {
+      if (!asr) asr = await TinyASR.create(m.wasm);
       self.postMessage({ type: 'ready', requestId });
-      return;
-    }
-
-    if (type === 'transcribe') {
-      if (!asrInstance) throw new Error('TinyASR worker is not initialized.');
-      self.postMessage({ type: 'status', requestId, status: 'Transcribing locally…' });
-      const text = await asrInstance.transcribe(payload.pcm, payload.sampleRate || 16000);
-      self.postMessage({ type: 'result', requestId, text });
-      return;
-    }
-
-    if (type === 'dispose') {
-      if (asrInstance && typeof asrInstance.dispose === 'function') {
-        await asrInstance.dispose();
+    } else if (m.type === 'model') {
+      if (!asr.models[m.file]) {
+        self.postMessage({ type: 'status', requestId, status: 'Unpacking speech model…' });
+        const [model, vad, para] = await Promise.all([gunzip(m.model), gunzip(m.vad), m.para ? gunzip(m.para) : null]);
+        self.postMessage({ type: 'status', requestId, status: 'Loading speech model…' });
+        asr.load(m.file, model, vad, para);
       }
-      asrInstance = null;
-      self.postMessage({ type: 'disposed', requestId });
+      self.postMessage({ type: 'loaded', requestId, langs: asr.langs(m.file) });
+    } else if (m.type === 'start') {
+      stopSession();
+      session = asr.session(m.file, m.lang, { keywords: m.keywords || [] });
+      self.postMessage({ type: 'started', requestId });
+    } else if (m.type === 'audio') {
+      if (session) {
+        const ev = session.push(m.pcm);
+        if (ev.length) self.postMessage({ type: 'events', ev });
+      }
+    } else if (m.type === 'stop') {
+      self.postMessage({ type: 'events', ev: stopSession(), final: true });
+      self.postMessage({ type: 'stopped', requestId });
+    } else if (m.type === 'file') {
+      stopSession();
+      const pieces = asr.transcribe(m.file, m.lang, m.pcm, {
+        keywords: m.keywords || [],
+        onProgress: (p) => self.postMessage({ type: 'progress', requestId, progress: p })
+      });
+      self.postMessage({ type: 'result', requestId, text: wordsToText(pieces) });
     }
   } catch (err) {
-    self.postMessage({
-      type: 'error',
-      requestId,
-      error: err?.message || String(err)
-    });
+    self.postMessage({ type: 'error', requestId, error: err?.message || String(err) });
   }
 };

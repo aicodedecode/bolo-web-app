@@ -24,7 +24,7 @@ import { searchBM25 } from './search.js';
 import { getDictionaryTerms, makeTitle } from './cleanup.js';
 import { getAllModes, getTodayPrompt } from './prompts.js';
 import { processNote, answerQuestion, generateWeeklyReflection } from './llm.js';
-import { LANGUAGE_PACKS, isPackCached, downloadPack, deletePack } from './asr/packs.js';
+import { LANGUAGE_PACKS, isPackCached, downloadPack, deletePack, normalizePackId, getPack } from './asr/packs.js';
 import { supportsThreads } from './asr/threads.js';
 import { formatDuration, getBestMimeType } from './asr/helper.js';
 import { SpeechEngine, hasTinyASRWasm } from './asr/engine.js';
@@ -32,7 +32,7 @@ import { SpeechEngine, hasTinyASRWasm } from './asr/engine.js';
 const SETTINGS_KEY = 'bolo-settings-v1';
 const DEFAULT_SETTINGS = {
   theme: 'light',
-  packId: 'en-ru-uk',
+  packId: 'en',
   aiProvider: 'off',
   webllmModel: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
   openaiUrl: 'http://localhost:11434/v1',
@@ -82,7 +82,9 @@ const state = {
 
 function loadSettings() {
   try {
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
+    const s = { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
+    s.packId = normalizePackId(s.packId);
+    return s;
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
@@ -204,63 +206,120 @@ async function updateEngineBadge() {
   if (!badge || !text) return;
   const mode = await state.engine.detectMode(state.settings.packId);
   state.engineMode = mode;
+  // warm the offline model up so the first recording starts listening immediately
+  if (mode === 'tinyasr' && !state.isRecording) state.engine.ensureModel(state.settings.packId).catch(() => {});
   badge.classList.remove('is-ready', 'is-recording');
   if (state.isRecording) {
     badge.classList.add('is-recording');
     text.textContent = 'Recording…';
   } else if (mode === 'tinyasr') {
     badge.classList.add('is-ready');
-    text.textContent = 'TinyASR WASM ready';
+    text.textContent = `Offline · ${getPack(state.settings.packId).label}`;
   } else if (mode === 'webspeech') {
     badge.classList.add('is-ready');
-    text.textContent = 'Web Speech fallback';
+    text.textContent = 'Online speech (browser)';
   } else {
     text.textContent = 'Upload / manual mode';
   }
 }
 
 /* Recording */
-async function startRecording(onUpdate, targetKind = 'note') {
-  if (state.isRecording) return;
+// Offer the offline model the first time someone records in a language that has one but isn't downloaded
+async function ensureOfflineModel() {
+  const packId = state.settings.packId;
+  if (!(await hasTinyASRWasm()) || (await isPackCached(packId))) return;
+  const pack = getPack(packId);
+  const hasWebSpeech = Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+  const ok = window.confirm(
+    `Download the offline ${pack.label} speech model (about ${pack.sizeMB} MB, one time)?` +
+    (hasWebSpeech ? '\n\nCancel uses your browser\'s online speech recognition instead.' : '')
+  );
+  if (!ok) return;
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    state.audioStream = stream;
+    await downloadPack(packId, (pct) => showToast(`Downloading ${pack.label} model… ${pct}%`));
+    showToast('Model saved. Dictation now works offline.');
+  } catch (err) {
+    showToast(`Download failed: ${err.message}`);
+  }
+}
+
+async function startRecording(onUpdate, targetKind = 'note') {
+  if (state.isRecording || state.recordStarting) return;
+  state.recordStarting = true;
+  try {
+    await ensureOfflineModel();
+    const mode = await state.engine.detectMode(state.settings.packId);
+    state.engineMode = mode;
+    if (mode === 'none') {
+      showToast('This browser has no speech recognition. Download a language model in Settings, or upload audio.');
+      return;
+    }
     state.audioChunks = [];
     state.liveTranscript = '';
     state.recordSeconds = 0;
     state.recordTarget = targetKind;
+    state.mediaRecorder = null;
+    state.audioStream = null;
+    const onPartial = (txt) => {
+      state.liveTranscript = txt;
+      if (onUpdate) onUpdate();
+    };
 
-    const mimeType = getBestMimeType();
-    const mr = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
-    mr.ondataavailable = (e) => { if (e.data.size > 0) state.audioChunks.push(e.data); };
-    mr.start(250);
-    state.mediaRecorder = mr;
-    state.isRecording = true;
-
-    const mode = await state.engine.detectMode(state.settings.packId);
-    state.engineMode = mode;
-    if (mode === 'webspeech') {
-      state.engine.startWebSpeech(state.settings.packId, {
-        onPartial: (txt) => {
-          state.liveTranscript = txt;
-          if (onUpdate) onUpdate();
-        },
+    if (mode === 'tinyasr') {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
+      });
+      state.audioStream = stream;
+      const mimeType = getBestMimeType();
+      const mr = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      mr.ondataavailable = (e) => { if (e.data.size > 0) state.audioChunks.push(e.data); };
+      mr.start(250);
+      state.mediaRecorder = mr;
+      try {
+        await state.engine.startLive(stream, state.settings.packId, {
+          keywords: getDictionaryTerms(state.settings.dictionary),
+          onPartial,
+          onStatus: (msg) => showToast(msg)
+        });
+      } catch (err) {
+        mr.stop();
+        stream.getTracks().forEach((t) => t.stop());
+        state.audioStream = null;
+        state.mediaRecorder = null;
+        throw err;
+      }
+      startWaveformLater(stream);
+    } else {
+      // Web Speech owns the microphone itself; on Android a parallel getUserMedia stream starves it
+      const started = state.engine.startWebSpeech(state.settings.packId, {
+        onPartial,
         onError: (err) => showToast(err.message)
       });
+      if (!started) return;
     }
 
+    state.isRecording = true;
     state.timerInterval = setInterval(() => {
       state.recordSeconds++;
       const timerEl = document.getElementById('recordTimer');
       if (timerEl) timerEl.textContent = formatDuration(state.recordSeconds);
     }, 1000);
-
-    startWaveform(stream);
     updateEngineBadge();
     render();
+    if (onUpdate) onUpdate();
   } catch (err) {
-    showToast(`Mic error: ${err.message}`);
+    const name = err && err.name;
+    showToast(name === 'NotAllowedError'
+      ? 'Microphone permission denied. Allow the mic for this site in browser settings.'
+      : `Mic error: ${err.message}`);
+  } finally {
+    state.recordStarting = false;
   }
+}
+
+function startWaveformLater(stream) {
+  // after render() has drawn the canvas
+  setTimeout(() => { if (state.isRecording) startWaveform(stream); }, 0);
 }
 
 function startWaveform(stream) {
@@ -299,11 +358,17 @@ async function stopRecording(targetKind = state.recordTarget) {
   state.isRecording = false;
   clearInterval(state.timerInterval);
   cancelAnimationFrame(state.rafId);
-  state.engine.stopWebSpeech();
+  const wasMode = state.engineMode;
+  let liveText = '';
+  if (wasMode === 'tinyasr') {
+    try { liveText = await state.engine.stopLive(); } catch (err) { showToast(err.message); }
+  } else {
+    liveText = state.engine.stopWebSpeech();
+  }
 
   const mr = state.mediaRecorder;
   const blob = await new Promise((resolve) => {
-    if (!mr) return resolve(null);
+    if (!mr || mr.state === 'inactive') return resolve(state.audioChunks.length ? new Blob(state.audioChunks) : null);
     mr.onstop = () => {
       resolve(new Blob(state.audioChunks, { type: mr.mimeType || 'audio/webm' }));
     };
@@ -321,20 +386,7 @@ async function stopRecording(targetKind = state.recordTarget) {
 
   updateEngineBadge();
 
-  let raw = state.liveTranscript.trim();
-  const mode = await state.engine.detectMode(state.settings.packId);
-  if (mode === 'tinyasr' && blob) {
-    try {
-      showToast('Transcribing locally with TinyASR…');
-      raw = await state.engine.transcribeBlobOrFile(
-        blob,
-        state.settings.packId,
-        getDictionaryTerms(state.settings.dictionary)
-      );
-    } catch (err) {
-      showToast(err.message);
-    }
-  }
+  let raw = (liveText || state.liveTranscript || '').trim();
 
   if (!raw && targetKind !== 'ask') {
     showToast('No speech captured. Try speaking clearly or upload audio.');
@@ -1023,7 +1075,7 @@ async function renderSettingsView(main) {
       <h2 class="card-title">Browser Runtime &amp; TinyASR Diagnostics</h2>
       <div class="status-row">
         <span>TinyASR WASM binary (<code>vendor/tinyasr/tinyasr.wasm</code>)</span>
-        <strong>${wasmOk ? 'Present' : 'Not built yet'}</strong>
+        <strong>${wasmOk ? 'Ready (bundled)' : 'Not supported in this browser'}</strong>
       </div>
       <div class="status-row">
         <span>WASM Threads (COOP/COEP)</span>
@@ -1040,7 +1092,7 @@ async function renderSettingsView(main) {
         <span>Web Speech API fallback</span>
         <strong>${(window.SpeechRecognition || window.webkitSpeechRecognition) ? 'Available' : 'Unavailable'}</strong>
       </div>
-      ${wasmOk ? '' : `<p class="field-help">Run <code>bash scripts/build_tinyasr_wasm.sh</code> locally to compile and install <code>tinyasr.js</code> &amp; <code>tinyasr.wasm</code> into <code>vendor/tinyasr/</code>.</p>`}
+      ${wasmOk ? '' : `<p class="field-help">This browser lacks WebAssembly SIMD or DecompressionStream. Use a recent Chrome, Edge, Firefox or Safari.</p>`}
     </section>
 
     <section class="card settings-grid">
@@ -1109,8 +1161,8 @@ async function renderSettingsView(main) {
     </section>
 
     <section class="card">
-      <h2 class="card-title">TinyASR Language Packs (20)</h2>
-      <p class="field-help" style="margin-bottom:12px;">Downloaded from Hugging Face and cached locally in your browser via Cache API.</p>
+      <h2 class="card-title">Offline speech languages (TinyASR)</h2>
+      <p class="field-help" style="margin-bottom:12px;">Pick your language, then Get its model once (30–37 MB from Hugging Face). After that, dictation and file transcription run fully offline on this device. Languages marked with the same size share one model file.</p>
       <div class="pack-list">
         ${packStatuses.map((p) => `
           <div class="pack-item">
