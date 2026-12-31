@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — Bolo</title>
+  <link rel="stylesheet" href="./css/app.css" />
+  <style>.legal-wrap { max-width: 700px; margin: 0 auto; padding: 48px 24px 80px; } .legal-wrap h2 { font-family: var(--font-serif); font-size: 22px; margin-top: 28px; }</style>
+</head>
+<body>
+  <main class="legal-wrap">
+    <p><a href="./landing.html" class="btn btn-ghost btn-sm" style="padding-left:0;">← Back to Bolo</a></p>
+    <h1 class="page-title">Privacy Policy</h1>
+    <p class="page-subtitle">Last updated: December 31, 2026</p>
+
+    <h2>Local-First Storage</h2>
+    <p>Bolo has no backend database. Your notes, journal entries, mood tags, custom modes, voice shortcuts, and audio recordings are stored exclusively on your device inside your browser's IndexedDB and localStorage.</p>
+
+    <h2>Speech Recognition</h2>
+    <p>When TinyASR WASM binaries and language packs are installed locally, audio transcription happens entirely on your device and never leaves your browser. If those binaries are absent, Bolo falls back to your browser's built-in Web Speech API, which follows your browser vendor's privacy terms.</p>
+
+    <h2>Optional AI Providers</h2>
+    <p>By default, AI rewriting is turned off and Bolo uses local rule-based cleanup. If you choose WebLLM, model weights download from a public CDN and run inside your browser. If you configure an OpenAI-compatible URL (such as Ollama), requests go only to the server URL you specify.</p>
+
+    <h2>Your Controls</h2>
+    <p>You can export all saved entries as JSON, delete individual entries, or wipe all local data anytime inside Settings.</p>
+  </main>
+</body>
+</html>

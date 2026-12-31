@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bolo Dictation</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="ext-shell">
+    <header class="ext-head">
+      <span class="dot" aria-hidden="true"></span>
+      <strong>Bolo</strong>
+      <select id="extLang" aria-label="Language">
+        <option value="en-IN">English (IN)</option>
+        <option value="en-US">English (US)</option>
+        <option value="hi-IN">Hindi</option>
+        <option value="mr-IN">Marathi</option>
+        <option value="ta-IN">Tamil</option>
+        <option value="te-IN">Telugu</option>
+        <option value="bn-IN">Bengali</option>
+      </select>
+    </header>
+
+    <textarea id="extText" placeholder="Press Record and speak…"></textarea>
+
+    <div class="ext-actions">
+      <button type="button" id="extRecordBtn" class="btn btn-primary">Record</button>
+      <button type="button" id="extInsertBtn" class="btn">Insert</button>
+      <button type="button" id="extCopyBtn" class="btn">Copy</button>
+    </div>
+
+    <p class="ext-status" id="extStatus">Ready. Shortcut: Alt+Shift+R</p>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

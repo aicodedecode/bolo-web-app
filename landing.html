@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bolo — Speak freely. Keep it local.</title>
+  <link rel="stylesheet" href="./css/app.css" />
+  <style>
+    .landing-wrap { max-width: 780px; margin: 0 auto; padding: 56px 24px 80px; }
+    .landing-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 56px; }
+    .hero-title { font-family: var(--font-serif); font-size: clamp(36px, 6vw, 52px); font-weight: 500; line-height: 1.08; letter-spacing: -0.025em; margin: 0 0 18px; }
+    .hero-sub { font-size: 17px; color: var(--ink-muted); max-width: 560px; margin: 0 0 28px; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 56px; }
+    .feature-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 48px; }
+    .landing-foot { padding-top: 20px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; font-size: 13px; color: var(--ink-muted); }
+  </style>
+</head>
+<body>
+  <div class="landing-wrap">
+    <nav class="landing-nav">
+      <div class="brand" style="padding:0;">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">Bolo</span>
+      </div>
+      <a href="./index.html" class="btn btn-primary btn-sm">Open app</a>
+    </nav>
+
+    <h1 class="hero-title">Write with your voice.<br />Keep every word on your device.</h1>
+    <p class="hero-sub">Bolo is a free, open-source voice workspace in your browser—built for fast dictation, searchable notes, and private daily journaling without subscriptions or cloud uploads.</p>
+
+    <div class="hero-actions">
+      <a href="./index.html" class="btn btn-record">Start recording free</a>
+      <a href="./index.html#/settings" class="btn">Explore language packs</a>
+    </div>
+
+    <div class="feature-grid">
+      <section class="card">
+        <h2 class="card-title">Voice to Note</h2>
+        <p style="margin:0; color:var(--ink-muted); font-size:14px;">Capture messy speech and format it into clean notes, key points, to-dos, emails, or your own custom modes.</p>
+      </section>
+      <section class="card">
+        <h2 class="card-title">Ask your Notes</h2>
+        <p style="margin:0; color:var(--ink-muted); font-size:14px;">Search everything you have spoken using Unicode BM25—built to work across English, Hindi, Tamil, and more with inline citations.</p>
+      </section>
+      <section class="card">
+        <h2 class="card-title">Voice Journal</h2>
+        <p style="margin:0; color:var(--ink-muted); font-size:14px;">Daily prompts, mood tracking, streaks, a 14-day mood chart, weekly reflections, and an optional passcode lock.</p>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2 class="card-title">Built for privacy &amp; Indian languages</h2>
+      <p style="margin:0; color:var(--ink-muted); font-size:14px;">All notes, audio recordings, and preferences stay inside your browser's IndexedDB. Pair Bolo with TinyASR WASM packs (~30–38 MB each) for offline recognition, including strong support for Hindi, Marathi, Urdu, Bengali, Tamil, and Telugu.</p>
+    </section>
+
+    <footer class="landing-foot">
+      <span>Bolo v0.7 · Open-source static web app</span>
+      <div style="display:flex; gap:14px;">
+        <a href="./privacy.html">Privacy Policy</a>
+        <a href="./terms.html">Terms</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
