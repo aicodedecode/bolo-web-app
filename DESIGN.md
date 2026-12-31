@@ -1,24 +1,23 @@
-# Bolo — Design System
+# Bolo — Design System (v0.9)
 
-Bolo follows an archival paper aesthetic with strict antislop restraint.
+Modern, mobile-first voice app. Soft surfaces, generous radius, one warm accent.
 
 ## Palette
-- **Paper background (`--bg`):** `#F7F5F0` (light) / `#141311` (dark)
-- **Card surface (`--surface`):** `#FFFFFF` (light) / `#1D1B18` (dark)
-- **Primary ink (`--ink`):** `#1A1916` (light) / `#F2EFE9` (dark)
-- **Muted ink (`--ink-muted`):** `#666158` (light) / `#A19B90` (dark)
-- **Hairline border (`--border`):** `#E0DBD0` (light) / `#2E2B26` (dark)
-- **Single recording accent (`--accent`):** `#C93B2B` (light) / `#DF5242` (dark)
+- Background `--bg`: #F5F5F2 (light) / #0C0C0E (dark)
+- Surface `--surface`: #FFFFFF / #151518, subtle #F0EFEB / #1C1C20
+- Ink `--ink`: #111113 / #F4F4F1, muted #5F5E5A / #A6A5A0
+- Accent `--accent` → `--accent-2`: #F0442C → #FF7A45 (brand, mic button, recording, waveform)
+- Offline/ready `--ok`: #1F9D61 / #3CCB85
 
-## Typography
-- **Display headings:** Serif (`Newsreader`, `Iowan Old Style`, `Georgia`)
-- **UI & note prose:** Sans (`Inter`, system UI stack)
-- **Timers, citations, tags:** Monospace (`JetBrains Mono`, `ui-monospace`)
+## Typography (self-hosted in /fonts, works under COEP)
+- Display: Instrument Serif (page titles, stats, journal prompt)
+- UI: Geist variable
+- Timers, counts, citations: Geist Mono
 
-## Antislop Rules
-- No gradients
-- No neon glows or decorative drop shadows
-- No emojis in UI chrome
-- No sparkle/magic icons
-- Red accent reserved strictly for active recording controls, dot, and waveform
-- Generous breathing room, crisp 1px borders, legible line height (`1.55–1.65`)
+## Components
+- Hero recorder: 96px gradient mic button with pulse rings; live waveform either side while recording; timer + hint below; live transcript well.
+- Pills: horizontally scrollable, fade-out mask at the edge (never overflow the viewport).
+- Entry cards: title, clamped body, chip actions (Play, Rewrite, Copy, .md, Delete as icons).
+- Mobile: frosted top bar (brand + theme), floating frosted tab bar with safe-area insets.
+- Radii: 12 / 18 / 26px; pill buttons 999px. Shadows soft and layered, stronger only for modal, toast and tab bar.
+- Motion: 120–300ms, cubic-bezier(.2,.8,.2,1); all animation off under prefers-reduced-motion.

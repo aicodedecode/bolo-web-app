@@ -98,6 +98,7 @@ function saveSettings(patch) {
 
 function applyTheme() {
   document.documentElement.setAttribute('data-theme', state.settings.theme);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', state.settings.theme === 'dark' ? '#0C0C0E' : '#F5F5F2');
   const label = document.getElementById('themeToggleLabel');
   if (label) {
     label.textContent = state.settings.theme === 'dark' ? 'Light mode' : 'Dark mode';
@@ -196,6 +197,11 @@ function formatDate(iso) {
   }
 }
 
+function greeting() {
+  const h = new Date().getHours();
+  return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+}
+
 function uid() {
   return `bolo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -221,6 +227,46 @@ async function updateEngineBadge() {
   } else {
     text.textContent = 'Upload / manual mode';
   }
+}
+
+
+const ICONS = {
+  mic: '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="21.5"/></svg>',
+  stop: '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="3" fill="currentColor"/></svg>',
+  upload: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+  search: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+  micSm: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="21.5"/></svg>',
+  arrow: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>',
+  offline: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 21h14"/></svg>',
+  play: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>',
+  copy: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>',
+  download: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><polyline points="7 10 12 15 17 10"/><path d="M5 20h14"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>',
+  edit: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>'
+};
+
+function recorderHtml(btnId, idleLabel) {
+  const rec = state.isRecording;
+  return `
+    <div class="recorder ${rec ? 'is-recording' : ''}">
+      <canvas class="waveform-canvas" id="waveformCanvas" width="640" height="72" aria-hidden="true"></canvas>
+      <button type="button" class="mic-btn" id="${btnId}" aria-label="${rec ? 'Stop and save' : escapeHtml(idleLabel)}">
+        <span class="mic-ring" aria-hidden="true"></span>
+        <span class="mic-ring mic-ring-2" aria-hidden="true"></span>
+        <span class="mic-core">${rec ? ICONS.stop : ICONS.mic}</span>
+      </button>
+      <div class="rec-meta">
+        <span class="record-timer" id="recordTimer">${formatDuration(state.recordSeconds)}</span>
+        <span class="rec-hint">${rec ? 'Listening · tap to save' : escapeHtml(idleLabel)}</span>
+      </div>
+    </div>
+    <p class="live-transcript ${rec ? 'is-recording' : ''} ${state.liveTranscript ? 'has-text' : ''}" id="liveTranscript">${escapeHtml(state.liveTranscript || (rec ? 'Listening…' : 'Your words appear here as you speak.'))}</p>
+  `;
+}
+
+function engineChipHtml() {
+  const off = state.engineMode === 'tinyasr';
+  return `<span class="engine-chip ${off ? 'is-offline' : ''}"><span class="status-dot"></span>${off ? 'Offline' : 'Online'} · ${escapeHtml(getPack(state.settings.packId).label.split(' (')[0])}</span>`;
 }
 
 /* Recording */
@@ -328,25 +374,42 @@ function startWaveform(stream) {
   state.audioCtx = ctx;
   const src = ctx.createMediaStreamSource(stream);
   const analyser = ctx.createAnalyser();
-  analyser.fftSize = 64;
+  analyser.fftSize = 1024;
+  analyser.smoothingTimeConstant = 0.7;
   src.connect(analyser);
-  const data = new Uint8Array(analyser.frequencyBinCount);
+  const data = new Uint8Array(analyser.fftSize);
+  const levels = [];
 
   const draw = () => {
     if (!state.isRecording) return;
     const canvas = document.getElementById('waveformCanvas');
     if (canvas) {
+      const dpr = window.devicePixelRatio || 1;
+      const cw = Math.round(canvas.clientWidth * dpr), ch = Math.round(canvas.clientHeight * dpr);
+      if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+      analyser.getByteTimeDomainData(data);
+      let sum = 0;
+      for (let i = 0; i < data.length; i++) { const v = (data[i] - 128) / 128; sum += v * v; }
+      const rms = Math.min(1, Math.sqrt(sum / data.length) * 4.5);
+      const bar = 3 * dpr, gap = 3 * dpr, n = Math.floor(cw / (bar + gap));
+      levels.push(rms);
+      while (levels.length > n) levels.shift();
       const c = canvas.getContext('2d');
-      const w = canvas.width;
-      const h = canvas.height;
-      c.clearRect(0, 0, w, h);
-      analyser.getByteFrequencyData(data);
-      const barW = Math.max(2, w / data.length - 2);
-      c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#C93B2B';
-      data.forEach((v, i) => {
-        const barH = Math.max(3, (v / 255) * h);
-        c.fillRect(i * (barW + 2), (h - barH) / 2, barW, barH);
-      });
+      c.clearRect(0, 0, cw, ch);
+      const color = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#F0442C';
+      const mid = cw / 2, hole = 70 * dpr; // keep the mic button area clear
+      for (let i = 0; i < levels.length; i++) {
+        const x = cw - (levels.length - i) * (bar + gap);
+        if (Math.abs(x - mid) < hole) continue;
+        const h = Math.max(3 * dpr, levels[i] * ch * 0.9);
+        c.globalAlpha = 0.25 + 0.75 * (i / levels.length);
+        c.fillStyle = color;
+        const y = (ch - h) / 2, r = bar / 2;
+        c.beginPath();
+        if (c.roundRect) c.roundRect(x, y, bar, h, r); else c.rect(x, y, bar, h);
+        c.fill();
+      }
+      c.globalAlpha = 1;
     }
     state.rafId = requestAnimationFrame(draw);
   };
@@ -387,6 +450,7 @@ async function stopRecording(targetKind = state.recordTarget) {
   updateEngineBadge();
 
   let raw = (liveText || state.liveTranscript || '').trim();
+  state.recordSeconds = 0;
 
   if (!raw && targetKind !== 'ask') {
     showToast('No speech captured. Try speaking clearly or upload audio.');
@@ -506,24 +570,29 @@ function renderFilteredNotesList() {
 async function renderNotesView(main) {
   state.notesCache = await listEntries('note');
   const allModes = getAllModes(state.settings.customModes);
-  const showNotice = !state.settings.dismissedNotice && state.engineMode !== 'tinyasr';
+  const showNotice = !state.settings.dismissedNotice && state.engineMode !== 'tinyasr' && (await hasTinyASRWasm());
 
   main.innerHTML = `
     <div class="page-header">
       <div>
-        <h1 class="page-title">Voice to Note</h1>
-        <p class="page-subtitle">Record or upload audio. Saved locally in IndexedDB.</p>
+        <p class="eyebrow">${escapeHtml(greeting())}</p>
+        <h1 class="page-title">What's on your mind?</h1>
       </div>
-      <label class="btn btn-sm" for="audioFileInput">
-        Upload audio/video
+      <label class="icon-btn" for="audioFileInput" title="Transcribe an audio or video file" aria-label="Upload audio or video">
+        ${ICONS.upload}
         <input id="audioFileInput" type="file" accept="audio/*,video/*" class="sr-only" />
       </label>
     </div>
 
     ${showNotice ? `
       <div class="notice-banner" id="engineNotice">
-        <span>Running <strong>Web Speech API fallback</strong> for live dictation. Drop <code>tinyasr.js</code> &amp; <code>tinyasr.wasm</code> into <code>vendor/tinyasr/</code> to enable 100% offline transcription and file uploads.</span>
-        <button type="button" class="btn btn-ghost btn-sm" id="dismissNoticeBtn" aria-label="Dismiss notice">Dismiss</button>
+        <span class="notice-icon">${ICONS.offline}</span>
+        <div class="notice-text">
+          <strong>Go fully offline</strong>
+          <span>Get the ${escapeHtml(getPack(state.settings.packId).label.split(' (')[0])} model once (${getPack(state.settings.packId).sizeMB} MB). Faster, private, works without internet.</span>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" id="getModelBtn">Get</button>
+        <button type="button" class="notice-close" id="dismissNoticeBtn" aria-label="Dismiss">&times;</button>
       </div>
     ` : ''}
 
@@ -534,22 +603,16 @@ async function renderNotesView(main) {
             <button type="button" class="pill ${state.activeMode === m.id ? 'active' : ''}" data-mode="${escapeHtml(m.id)}">${escapeHtml(m.label)}</button>
           `).join('')}
         </div>
-        <span class="field-help" style="margin:0;">Shortcut: <kbd class="nav-kbd">R</kbd></span>
       </div>
-
-      <div class="recorder-bar ${state.isRecording ? 'is-recording' : ''}">
-        <button type="button" class="btn ${state.isRecording ? 'btn-record' : 'btn-primary'}" id="recordBtn">
-          ${state.isRecording ? '<span class="rec-dot" aria-hidden="true"></span> Stop &amp; Save' : '<span class="rec-dot" aria-hidden="true"></span> Record note'}
-        </button>
-        <span class="record-timer" id="recordTimer">${formatDuration(state.recordSeconds)}</span>
-        <canvas class="waveform-canvas" id="waveformCanvas" width="360" height="32"></canvas>
-      </div>
-
-      <p class="live-transcript ${state.isRecording ? 'is-recording' : ''}" id="liveTranscript">${escapeHtml(state.liveTranscript || (state.isRecording ? 'Listening…' : 'Transcript will appear here while you speak.'))}</p>
+      ${recorderHtml('recordBtn', 'Tap to record')}
+      <div class="recorder-foot">${engineChipHtml()}<span class="kbd-hint">Press <kbd class="nav-kbd">R</kbd></span></div>
     </section>
 
+    <div class="section-head"><h2 class="section-title">Your notes</h2><span class="section-count">${state.notesCache.length}</span></div>
+
     <div class="search-row">
-      <input class="input" id="notesSearch" type="search" placeholder="Search notes (English, Hindi, Tamil…)" value="${escapeHtml(state.searchQuery)}" />
+      <span class="search-icon">${ICONS.search}</span>
+      <input class="input" id="notesSearch" type="search" placeholder="Search notes in any language" value="${escapeHtml(state.searchQuery)}" />
     </div>
 
     <div class="filter-pills" role="group" aria-label="Filter by mode">
@@ -563,6 +626,19 @@ async function renderNotesView(main) {
   `;
 
   renderFilteredNotesList();
+
+  document.getElementById('getModelBtn')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      await downloadPack(state.settings.packId, (pct) => { btn.textContent = `${pct}%`; });
+      showToast('Model saved. Dictation now works offline.');
+      await updateEngineBadge();
+    } catch (err) {
+      showToast(`Download failed: ${err.message}`);
+    }
+    render();
+  });
 
   document.getElementById('dismissNoticeBtn')?.addEventListener('click', () => {
     saveSettings({ dismissedNotice: true });
@@ -672,15 +748,15 @@ function renderEntryCard(entry) {
       <div class="entry-body" contenteditable="true" data-action="body" aria-label="Note body" ${hasTodoLines(entry.body) ? 'hidden' : ''}>${escapeHtml(entry.body)}</div>
       <div class="audio-slot" id="audio-${escapeHtml(entry.id)}"></div>
       <div class="entry-actions">
-        ${entry.hasAudio ? `<button type="button" class="btn btn-sm" data-action="play">Play audio</button>` : ''}
-        <select class="select btn-sm" style="width:auto;" data-action="rewrite" aria-label="Rewrite into mode">
-          <option value="">Rewrite as…</option>
+        ${entry.hasAudio ? `<button type="button" class="chip-btn" data-action="play">${ICONS.play}<span>Play</span></button>` : ''}
+        <select class="select chip-select" data-action="rewrite" aria-label="Rewrite into mode">
+          <option value="">Rewrite</option>
           ${allModes.map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.label)}</option>`).join('')}
         </select>
-        ${hasTodoLines(entry.body) ? `<button type="button" class="btn btn-sm" data-action="toggle-raw">Edit text</button>` : ""}
-        <button type="button" class="btn btn-sm" data-action="copy">Copy</button>
-        <button type="button" class="btn btn-sm" data-action="md">.md</button>
-        <button type="button" class="btn btn-ghost btn-sm" style="margin-left:auto;" data-action="delete">Delete</button>
+        ${hasTodoLines(entry.body) ? `<button type="button" class="chip-btn" data-action="toggle-raw">${ICONS.edit}<span>Edit</span></button>` : ""}
+        <button type="button" class="chip-btn icon-only" data-action="copy" aria-label="Copy" title="Copy">${ICONS.copy}</button>
+        <button type="button" class="chip-btn icon-only" data-action="md" aria-label="Export Markdown" title="Export .md">${ICONS.download}</button>
+        <button type="button" class="chip-btn icon-only danger" data-action="delete" aria-label="Delete" title="Delete">${ICONS.trash}</button>
       </div>
     </article>
   `;
@@ -816,18 +892,17 @@ async function renderAskView(main) {
   main.innerHTML = `
     <div class="page-header">
       <div>
-        <h1 class="page-title">Ask your Notes</h1>
-        <p class="page-subtitle">Unicode BM25 local search with clickable citations. Everything stays on-device.</p>
+        <h1 class="page-title">Ask your notes</h1>
+        <p class="page-subtitle">Search everything you’ve said. Answers cite your notes, all on this device.</p>
       </div>
     </div>
 
     <section class="card">
       <div class="ask-box">
+        <span class="search-icon">${ICONS.search}</span>
         <input class="input" id="askInput" type="text" placeholder="What did I say about…" value="${escapeHtml(state.askQuestion)}" />
-        <button type="button" class="btn btn-primary" id="askBtn">Ask</button>
-        <button type="button" class="btn ${state.isRecording ? 'btn-record' : ''}" id="askVoiceBtn">
-          ${state.isRecording ? 'Stop' : 'Voice'}
-        </button>
+        <button type="button" class="icon-btn ${state.isRecording ? 'is-recording' : ''}" id="askVoiceBtn" aria-label="${state.isRecording ? 'Stop' : 'Ask by voice'}">${state.isRecording ? ICONS.stop : ICONS.micSm}</button>
+        <button type="button" class="icon-btn icon-btn-primary" id="askBtn" aria-label="Ask">${ICONS.arrow}</button>
       </div>
     </section>
 
@@ -940,8 +1015,8 @@ async function renderJournalView(main) {
   main.innerHTML = `
     <div class="page-header">
       <div>
-        <h1 class="page-title">Voice Journal</h1>
-        <p class="page-subtitle">Daily reflection, mood tracking, and weekly summary.</p>
+        <h1 class="page-title">Journal</h1>
+        <p class="page-subtitle">Two minutes a day. Track your mood and see the week take shape.</p>
       </div>
       <div style="display:flex; gap:6px;">
         ${state.settings.journalPinHash ? `<button type="button" class="btn btn-ghost btn-sm" id="lockJournalBtn">Lock</button>` : ''}
@@ -976,13 +1051,7 @@ async function renderJournalView(main) {
 
       <input class="input" id="journalTags" style="margin-bottom: 12px;" placeholder="Tags (comma separated, e.g. work, health)" value="${escapeHtml(state.journalTags)}" />
 
-      <div class="recorder-bar ${state.isRecording ? 'is-recording' : ''}">
-        <button type="button" class="btn ${state.isRecording ? 'btn-record' : 'btn-primary'}" id="journalRecordBtn">
-          ${state.isRecording ? '<span class="rec-dot" aria-hidden="true"></span> Stop &amp; Save' : '<span class="rec-dot" aria-hidden="true"></span> Record entry'}
-        </button>
-        <span class="record-timer" id="recordTimer">${formatDuration(state.recordSeconds)}</span>
-        <canvas class="waveform-canvas" id="waveformCanvas" width="360" height="32"></canvas>
-      </div>
+      ${recorderHtml('journalRecordBtn', 'Tap to record today’s entry')}
 
       <div class="mood-strip" aria-label="7-day mood strip">
         ${days.map((d) => `
@@ -1067,32 +1136,25 @@ async function renderSettingsView(main) {
     <div class="page-header">
       <div>
         <h1 class="page-title">Settings</h1>
-        <p class="page-subtitle">Custom modes, voice shortcuts, language packs, passcode lock, and backups.</p>
+        <p class="page-subtitle">Languages, modes, privacy and backups.</p>
       </div>
     </div>
 
     <section class="card settings-grid">
-      <h2 class="card-title">Browser Runtime &amp; TinyASR Diagnostics</h2>
-      <div class="status-row">
-        <span>TinyASR WASM binary (<code>vendor/tinyasr/tinyasr.wasm</code>)</span>
-        <strong>${wasmOk ? 'Ready (bundled)' : 'Not supported in this browser'}</strong>
-      </div>
-      <div class="status-row">
-        <span>WASM Threads (COOP/COEP)</span>
-        <span style="display:flex; gap:8px; align-items:center;">
-          <strong>${isolated ? 'Enabled' : 'Not active yet'}</strong>
-          ${isolated ? '' : `<button type="button" class="btn btn-sm" id="reloadIsolationBtn">Reload</button>`}
-        </span>
-      </div>
-      <div class="status-row">
-        <span>Pack decompression (<code>DecompressionStream('gzip')</code>)</span>
-        <strong>${typeof DecompressionStream !== 'undefined' ? 'Supported' : 'Unsupported'}</strong>
-      </div>
-      <div class="status-row">
-        <span>Web Speech API fallback</span>
-        <strong>${(window.SpeechRecognition || window.webkitSpeechRecognition) ? 'Available' : 'Unavailable'}</strong>
-      </div>
-      ${wasmOk ? '' : `<p class="field-help">This browser lacks WebAssembly SIMD or DecompressionStream. Use a recent Chrome, Edge, Firefox or Safari.</p>`}
+      <h2 class="card-title">Speech language</h2>
+      <select class="select" id="langSelect" aria-label="Speech language">
+        ${packStatuses.map((p) => `<option value="${p.id}" ${state.settings.packId === p.id ? 'selected' : ''}>${escapeHtml(p.label)}${p.cached ? ' · offline' : ''}</option>`).join('')}
+      </select>
+      ${(() => {
+        const cur = packStatuses.find((p) => p.id === state.settings.packId) || packStatuses[0];
+        return `<div class="status-row">
+          <span>${cur.cached ? '<strong>Offline model ready.</strong> Dictation runs on this device.' : `Offline model not downloaded <span class="pack-meta">· ${cur.sizeMB} MB, one time</span>`}</span>
+          ${cur.cached
+            ? `<button type="button" class="btn btn-ghost btn-sm" data-del-pack="${cur.id}">Remove</button>`
+            : (wasmOk ? `<button type="button" class="btn btn-primary btn-sm" data-dl-pack="${cur.id}">Download</button>` : '<strong>Not supported here</strong>')}
+        </div>`;
+      })()}
+      <p class="field-help">${wasmOk ? 'Without the model, Bolo uses your browser’s online speech recognition. Languages sharing a model download it only once.' : 'This browser can’t run the offline engine (needs WebAssembly SIMD). Use a recent Chrome, Edge, Firefox or Safari.'}</p>
     </section>
 
     <section class="card settings-grid">
@@ -1157,27 +1219,6 @@ async function renderSettingsView(main) {
         <input class="input" id="pinInput" type="password" inputmode="numeric" style="max-width:200px;" placeholder="Set 4–8 digit PIN" />
         <button type="button" class="btn btn-sm" id="savePinBtn">${state.settings.journalPinHash ? 'Update PIN' : 'Enable PIN'}</button>
         ${state.settings.journalPinHash ? `<button type="button" class="btn btn-ghost btn-sm" id="clearPinBtn">Remove PIN</button>` : ''}
-      </div>
-    </section>
-
-    <section class="card">
-      <h2 class="card-title">Offline speech languages (TinyASR)</h2>
-      <p class="field-help" style="margin-bottom:12px;">Pick your language, then Get its model once (30–37 MB from Hugging Face). After that, dictation and file transcription run fully offline on this device. Languages marked with the same size share one model file.</p>
-      <div class="pack-list">
-        ${packStatuses.map((p) => `
-          <div class="pack-item">
-            <div>
-              <div class="pack-name">${escapeHtml(p.label)}</div>
-              <div class="pack-meta">${p.sizeMB} MB · ${p.cached ? 'Cached' : 'Not downloaded'} ${state.settings.packId === p.id ? '· Active' : ''}</div>
-            </div>
-            <div style="display:flex; gap:4px;">
-              ${state.settings.packId !== p.id ? `<button type="button" class="btn btn-sm" data-use-pack="${p.id}">Use</button>` : ''}
-              ${p.cached
-                ? `<button type="button" class="btn btn-ghost btn-sm" data-del-pack="${p.id}">Remove</button>`
-                : `<button type="button" class="btn btn-sm" data-dl-pack="${p.id}">Get</button>`}
-            </div>
-          </div>
-        `).join('')}
       </div>
     </section>
 
@@ -1272,6 +1313,12 @@ async function renderSettingsView(main) {
     render();
   });
 
+  document.getElementById('langSelect')?.addEventListener('change', async (e) => {
+    saveSettings({ packId: e.target.value });
+    await updateEngineBadge();
+    render();
+  });
+
   main.querySelectorAll('[data-use-pack]').forEach((btn) => {
     btn.addEventListener('click', () => {
       saveSettings({ packId: btn.dataset.usePack });
@@ -1287,7 +1334,8 @@ async function renderSettingsView(main) {
       btn.textContent = '…';
       try {
         await downloadPack(id, (pct) => { btn.textContent = `${pct}%`; });
-        showToast('Language pack cached locally.');
+        showToast('Model saved. Dictation now works offline.');
+        await updateEngineBadge();
       } catch (err) {
         showToast(err.message);
       }
@@ -1444,12 +1492,13 @@ function render() {
 
 window.addEventListener('hashchange', () => {
   state.route = parseRoute();
+  window.scrollTo(0, 0);
   render();
 });
 
-document.getElementById('themeToggle')?.addEventListener('click', () => {
+['themeToggle', 'themeToggleMobile'].forEach((id) => document.getElementById(id)?.addEventListener('click', () => {
   saveSettings({ theme: state.settings.theme === 'dark' ? 'light' : 'dark' });
-});
+}));
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});

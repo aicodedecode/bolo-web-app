@@ -7,6 +7,7 @@
   <meta name="theme-color" content="#F7F5F0" />
   <title>Bolo — Private Voice Notes</title>
   <link rel="manifest" href="./manifest.json" />
+  <link rel="preload" href="./fonts/geist.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="./css/app.css" />
 </head>
 <body>
@@ -16,7 +17,7 @@
       <div class="brand">
         <span class="brand-mark" aria-hidden="true"></span>
         <span class="brand-name">Bolo</span>
-        <span class="brand-badge">v0.8</span>
+        <span class="brand-badge">v0.9</span>
       </div>
 
       <nav class="nav-list">
@@ -52,6 +53,17 @@
         <p class="privacy-note">Audio and notes stay in this browser via IndexedDB. Nothing is uploaded.</p>
       </div>
     </aside>
+
+    <!-- Mobile Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">Bolo</span>
+      </div>
+      <button class="icon-btn" id="themeToggleMobile" type="button" aria-label="Toggle dark mode">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+    </header>
 
     <!-- Main View -->
     <main class="main-content" id="appMain">
