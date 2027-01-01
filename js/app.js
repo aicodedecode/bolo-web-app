@@ -9,6 +9,9 @@
  * v1.2.5: AI model downloads are sized and confirmed before they start, WebLLM
  * progress is shaped into a short toast, 0.5B model option, Settings model card,
  * sync section collapsed, motion toggle (html.fx-reduce mirrors the media query).
+ * v1.2.6: the download prompt is answered once. Don't ask again persists in
+ * settings, Not now holds for the session, notes still save with rule-based
+ * cleanup when AI is off, and downloading from Settings clears the choice.
  * leaving the UI listening against a dead engine; recorder shows the reason inline.
  */
 

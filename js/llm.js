@@ -8,6 +8,7 @@ import { buildNotePrompt, buildAskPrompt, buildReflectionPrompt } from './prompt
 let webllmEngine = null;
 let webllmLoadedId = null;
 const confirmedThisSession = new Set();
+const declinedThisSession = new Set();
 
 export const WEBLLM_MODELS = [
   { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', label: 'Qwen2.5 1.5B', sizeMB: 800 },
@@ -106,10 +107,18 @@ async function callWebLLM(settings, system, user, onProgress, confirmDownload) {
     if (!confirmedThisSession.has(modelId)) {
       let cached = false;
       try { cached = await isWebLLMCached(settings); } catch { cached = false; }
-      if (!cached && typeof confirmDownload === 'function') {
-        const ok = await confirmDownload(modelId, meta.sizeMB);
-        if (!ok) throw new Error('AI model download declined; using rule-based cleanup.');
-        confirmedThisSession.add(modelId);
+      if (!cached) {
+        if (settings.aiDeclined || declinedThisSession.has(modelId)) {
+          throw new Error('AI model download declined; using rule-based cleanup.');
+        }
+        if (typeof confirmDownload === 'function') {
+          const ok = await confirmDownload(modelId, meta.sizeMB);
+          if (!ok) {
+            declinedThisSession.add(modelId);
+            throw new Error('AI model download declined; using rule-based cleanup.');
+          }
+          confirmedThisSession.add(modelId);
+        }
       }
     }
     await ensureWebLLMModel(settings, onProgress);

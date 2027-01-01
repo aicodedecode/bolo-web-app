@@ -20,7 +20,8 @@ const DEFAULT_SETTINGS = {
   supabaseUrl: '',
   supabaseKey: '',
   supabaseTable: 'bolo_entries',
-  dismissedNotice: false
+  dismissedNotice: false,
+  aiDeclined: false
 };
 
 const MOODS = ['Calm', 'Focused', 'Tired', 'Grateful', 'Stressed', 'Energized'];

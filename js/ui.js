@@ -1,6 +1,6 @@
 /* Bolo UI helpers: icons, escaping, toasts, modals, recorder chrome. Extracted from app.js in v1.1. */
 
-import { state } from './state.js';
+import { state, saveSettings } from './state.js';
 import { getPack } from './asr/packs.js';
 import { formatDuration } from './asr/helper.js';
 
@@ -55,12 +55,51 @@ function openConfirmModal(title, body, okLabel = 'Confirm') {
   });
 }
 
-function confirmModelDownload(modelId, sizeMB) {
-  return openConfirmModal(
-    'Download the offline AI model?',
-    `${String(modelId).replace(/-MLC$/, '')} is roughly ${sizeMB} MB, one time, stored only in this browser. Wi-Fi recommended.`,
-    'Download model'
-  );
+function openModelDownloadModal(modelId, sizeMB) {
+  const backdrop = document.getElementById('confirmModal');
+  const t = document.getElementById('confirmTitle');
+  const b = document.getElementById('confirmBody');
+  const ok = document.getElementById('confirmOk');
+  const cancel = document.getElementById('confirmCancel');
+  if (!backdrop) return Promise.resolve(false);
+  let never = document.getElementById('confirmNever');
+  if (!never) {
+    never = document.createElement('button');
+    never.type = 'button';
+    never.id = 'confirmNever';
+    never.className = 'btn btn-ghost';
+    never.textContent = "Don't ask again";
+    cancel.parentNode.insertBefore(never, cancel);
+  }
+  t.textContent = 'Download the offline AI model?';
+  b.textContent = `${String(modelId).replace(/-MLC$/, '')} is roughly ${sizeMB} MB, one time, stored only in this browser. Wi-Fi recommended.`;
+  ok.textContent = 'Download model';
+  backdrop.hidden = false;
+  cancel.focus();
+
+  return new Promise((resolve) => {
+    modalResolver = resolve;
+    const close = (val) => {
+      backdrop.hidden = true;
+      if (never.parentNode) never.remove();
+      modalResolver = null;
+      resolve(val);
+    };
+    ok.onclick = () => close(true);
+    cancel.onclick = () => close(false);
+    never.onclick = () => close('never');
+    backdrop.onclick = (e) => { if (e.target === backdrop) close(false); };
+  });
+}
+
+async function confirmModelDownload(modelId, sizeMB) {
+  const choice = await openModelDownloadModal(modelId, sizeMB);
+  if (choice === 'never') {
+    state.settings.aiDeclined = true;
+    saveSettings();
+    showToast('Okay, notes save without AI. Turn it back on anytime in Settings.');
+  }
+  return choice === true;
 }
 
 function escapeHtml(str) {

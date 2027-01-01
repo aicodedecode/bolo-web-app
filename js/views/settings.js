@@ -62,7 +62,7 @@ async function renderSettingsView(main) {
         <select class="select" id="webllmModelSelect">
           ${WEBLLM_MODELS.map((m) => `<option value="${m.id}" ${webllmMeta.id === m.id ? 'selected' : ''}>${m.label} · ~${m.sizeMB} MB download</option>`).join('')}
         </select>
-        <p class="field-help" id="webllmStatus">${webllmCached ? `<strong>${escapeHtml(webllmMeta.label)} is downloaded and runs on this device.</strong>` : `${escapeHtml(webllmMeta.label)} · ~${webllmMeta.sizeMB} MB, one time, stored only in this browser.`}</p>
+        <p class="field-help" id="webllmStatus">${webllmCached ? `<strong>${escapeHtml(webllmMeta.label)} is downloaded and runs on this device.</strong>` : `${escapeHtml(webllmMeta.label)} · ~${webllmMeta.sizeMB} MB, one time, stored only in this browser.${state.settings.aiDeclined ? ' You chose Don\'t ask again, so notes save without AI until you download it here.' : ''}`}</p>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button type="button" class="btn btn-sm" id="webllmDlBtn">${webllmCached ? 'Re-download' : 'Download model'}</button>
           <button type="button" class="btn btn-ghost btn-sm" id="webllmRmBtn">Remove model</button>
@@ -177,7 +177,7 @@ async function renderSettingsView(main) {
   });
 
   document.getElementById('webllmModelSelect')?.addEventListener('change', (e) => {
-    saveSettings({ webllmModel: e.target.value });
+    saveSettings({ webllmModel: e.target.value, aiDeclined: false });
     render();
   });
 
@@ -186,6 +186,7 @@ async function renderSettingsView(main) {
     btn.disabled = true;
     btn.textContent = 'Loading…';
     try {
+      saveSettings({ aiDeclined: false });
       await ensureWebLLMModel(state.settings, (msg) => { btn.textContent = msg; });
       showToast('AI model saved. Bolo can now write without a server.');
     } catch (err) {
