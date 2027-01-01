@@ -2,7 +2,7 @@
  * App code: network-first (updates show on the next open), cache fallback offline.
  * Fonts, icons and the ~0.9 MB TinyASR wasm: cache-first, and the wasm is only
  * downloaded when offline speech is first used instead of on every first visit. */
-const CACHE_NAME = 'bolo-shell-v1.0.1';
+const CACHE_NAME = 'bolo-shell-v1.0.2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -10,8 +10,8 @@ const APP_SHELL = [
   './privacy.html',
   './terms.html',
   './manifest.json',
-  './css/app.css?v=1.0.1',
-  './js/app.js?v=1.0.1',
+  './css/app.css?v=1.0.2',
+  './js/app.js?v=1.0.2',
   './js/db.js',
   './js/sync.js',
   './js/search.js',

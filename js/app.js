@@ -304,7 +304,6 @@ async function startRecording(onUpdate, targetKind = 'note') {
     }
     state.audioChunks = [];
     state.liveTranscript = '';
-    const spokenSeconds = state.recordSeconds;
   state.recordSeconds = 0;
     state.recordTarget = targetKind;
     state.mediaRecorder = null;
@@ -453,6 +452,7 @@ async function stopRecording(targetKind = state.recordTarget) {
   updateEngineBadge();
 
   let raw = (liveText || state.liveTranscript || '').trim();
+  const spokenSeconds = state.recordSeconds;
   state.recordSeconds = 0;
 
   if (!raw && targetKind !== 'ask') {
