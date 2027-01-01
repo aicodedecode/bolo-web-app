@@ -55,6 +55,14 @@ function openConfirmModal(title, body, okLabel = 'Confirm') {
   });
 }
 
+function confirmModelDownload(modelId, sizeMB) {
+  return openConfirmModal(
+    'Download the offline AI model?',
+    `${String(modelId).replace(/-MLC$/, '')} is roughly ${sizeMB} MB, one time, stored only in this browser. Wi-Fi recommended.`,
+    'Download model'
+  );
+}
+
 function escapeHtml(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
@@ -136,4 +144,4 @@ function engineChipHtml() {
   return `<span class="engine-chip ${off ? 'is-offline' : ''}"><span class="status-dot"></span>${off ? 'Offline' : 'Online'} · ${escapeHtml(getPack(state.settings.packId).label.split(' (')[0])}</span>`;
 }
 
-export { ICONS, escapeHtml, formatAnswerWithCitations, wordCount, formatDate, greeting, uid, showToast, openConfirmModal, recorderHtml, engineChipHtml, modalResolver };
+export { ICONS, escapeHtml, formatAnswerWithCitations, wordCount, formatDate, greeting, uid, showToast, openConfirmModal, confirmModelDownload, recorderHtml, engineChipHtml, modalResolver };

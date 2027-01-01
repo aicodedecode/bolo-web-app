@@ -8,12 +8,15 @@ import { pushEntriesToSupabase, pullEntriesFromSupabase } from '../sync.js';
 import { LANGUAGE_PACKS, isPackCached, downloadPack, deletePack } from '../asr/packs.js';
 import { hasTinyASRWasm } from '../asr/engine.js';
 import { supportsThreads } from '../asr/threads.js';
+import { WEBLLM_MODELS, isWebLLMCached, ensureWebLLMModel, removeWebLLMModel } from '../llm.js';
 
 async function renderSettingsView(main) {
   const packStatuses = await Promise.all(
     LANGUAGE_PACKS.map(async (p) => ({ ...p, cached: await isPackCached(p.id) }))
   );
   const isolated = supportsThreads();
+  const webllmCached = state.settings.aiProvider === 'webllm' ? await isWebLLMCached(state.settings) : false;
+  const webllmMeta = WEBLLM_MODELS.find((m) => m.id === (state.settings.webllmModel || WEBLLM_MODELS[0].id)) || WEBLLM_MODELS[0];
   const wasmOk = await hasTinyASRWasm();
   const customModes = state.settings.customModes || [];
   const usage = await getStorageUsage();
@@ -50,9 +53,20 @@ async function renderSettingsView(main) {
         <label class="field-label" for="aiProvider">Provider</label>
         <select class="select" id="aiProvider">
           <option value="off" ${state.settings.aiProvider === 'off' ? 'selected' : ''}>Off (instant rule-based cleanup)</option>
-          <option value="webllm" ${state.settings.aiProvider === 'webllm' ? 'selected' : ''}>WebLLM in browser (Qwen2.5 1.5B)</option>
+          <option value="webllm" ${state.settings.aiProvider === 'webllm' ? 'selected' : ''}>WebLLM in browser (on-device model)</option>
           <option value="openai" ${state.settings.aiProvider === 'openai' ? 'selected' : ''}>OpenAI-compatible server (Ollama, LM Studio)</option>
         </select>
+      </div>
+      <div id="webllmFields" ${state.settings.aiProvider === 'webllm' ? '' : 'hidden'}>
+        <label class="field-label" for="webllmModelSelect">Local model</label>
+        <select class="select" id="webllmModelSelect">
+          ${WEBLLM_MODELS.map((m) => `<option value="${m.id}" ${webllmMeta.id === m.id ? 'selected' : ''}>${m.label} · ~${m.sizeMB} MB download</option>`).join('')}
+        </select>
+        <p class="field-help" id="webllmStatus">${webllmCached ? `<strong>${escapeHtml(webllmMeta.label)} is downloaded and runs on this device.</strong>` : `${escapeHtml(webllmMeta.label)} · ~${webllmMeta.sizeMB} MB, one time, stored only in this browser.`}</p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm" id="webllmDlBtn">${webllmCached ? 'Re-download' : 'Download model'}</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="webllmRmBtn">Remove model</button>
+        </div>
       </div>
       <div id="openaiFields" ${state.settings.aiProvider === 'openai' ? '' : 'hidden'}>
         <label class="field-label" for="openaiUrl">Server Base URL</label>
@@ -100,6 +114,15 @@ async function renderSettingsView(main) {
     </section>
 
     <section class="card settings-grid">
+      <h2 class="card-title">Motion</h2>
+      <label style="display:flex; gap:10px; align-items:center;">
+        <input type="checkbox" id="reduceMotionChk" ${state.settings.reduceMotion ? 'checked' : ''} />
+        <span>Reduce decorative animations (mic glow, wave bars, orbs)</span>
+      </label>
+      <p class="field-help">Also follows the device reduce-motion setting automatically.</p>
+    </section>
+
+    <section class="card settings-grid">
       <h2 class="card-title">Journal Passcode Lock</h2>
       <p class="field-help">Stored locally as a salted PBKDF2 hash (150,000 iterations). A privacy curtain over the Journal tab, not device security: entries stay unencrypted in this browser, so use this on a device you control.</p>
       <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
@@ -128,8 +151,8 @@ async function renderSettingsView(main) {
       <p class="field-help">With audio, the JSON backup downloads first and each recording follows as a separate file named by note id. To restore, select the JSON and all the audio files together.</p>
     </section>
 
-    <section class="card settings-grid">
-      <h2 class="card-title">Optional Cloud Sync (Bring Your Own Supabase)</h2>
+    <details class="card settings-grid">
+      <summary class="card-title">Optional Cloud Sync (Bring Your Own Supabase)</summary>
       <p class="field-help">Off by default. Bolo sends zero data anywhere unless you configure your own Supabase project table (<code>bolo_entries</code>).</p>
       <div style="display:grid; gap:8px;">
         <input class="input" id="sbUrl" value="${escapeHtml(state.settings.supabaseUrl)}" placeholder="https://your-project.supabase.co" />
@@ -141,7 +164,7 @@ async function renderSettingsView(main) {
         <button type="button" class="btn btn-sm" id="sbPushBtn">Push entries</button>
         <button type="button" class="btn btn-sm" id="sbPullBtn">Pull &amp; merge</button>
       </div>
-    </section>
+    </details>
   `;
 
   document.getElementById('reloadIsolationBtn')?.addEventListener('click', () => location.reload());
@@ -149,7 +172,34 @@ async function renderSettingsView(main) {
   document.getElementById('aiProvider')?.addEventListener('change', (e) => {
     const box = document.getElementById('openaiFields');
     if (box) box.hidden = e.target.value !== 'openai';
+    const wbox = document.getElementById('webllmFields');
+    if (wbox) wbox.hidden = e.target.value !== 'webllm';
   });
+
+  document.getElementById('webllmModelSelect')?.addEventListener('change', (e) => {
+    saveSettings({ webllmModel: e.target.value });
+    render();
+  });
+
+  document.getElementById('webllmDlBtn')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.textContent = 'Loading…';
+    try {
+      await ensureWebLLMModel(state.settings, (msg) => { btn.textContent = msg; });
+      showToast('AI model saved. Bolo can now write without a server.');
+    } catch (err) {
+      showToast(`AI model download failed: ${err.message}`);
+    }
+    render();
+  });
+
+  document.getElementById('webllmRmBtn')?.addEventListener('click', async () => {
+    await removeWebLLMModel(state.settings);
+    showToast('AI model removed from this browser.');
+    render();
+  });
+
 
   document.getElementById('saveSettingsBtn')?.addEventListener('click', () => {
     saveSettings({
@@ -159,8 +209,11 @@ async function renderSettingsView(main) {
       openaiKey: document.getElementById('openaiKey').value.trim(),
       dictionary: document.getElementById('dictionary').value,
       shortcuts: document.getElementById('shortcuts').value,
-      customRules: document.getElementById('customRules').value
+      customRules: document.getElementById('customRules').value,
+      webllmModel: document.getElementById('webllmModelSelect')?.value || state.settings.webllmModel,
+      reduceMotion: !!document.getElementById('reduceMotionChk')?.checked
     });
+    document.documentElement.classList.toggle('fx-reduce', !!document.getElementById('reduceMotionChk')?.checked);
     showToast('Settings saved.');
   });
 

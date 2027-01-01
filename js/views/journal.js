@@ -1,7 +1,7 @@
 /* Bolo Journal view. Extracted from app.js in v1.1. */
 
 import { state, MOODS, derivePinRecord, pinMatches, saveSettings } from '../state.js';
-import { escapeHtml, showToast, recorderHtml } from '../ui.js';
+import { escapeHtml, showToast, recorderHtml, confirmModelDownload } from '../ui.js';
 import { startRecording, stopRecording, render, renderEntryCard, bindEntryActions, computeStreak } from '../app.js';
 import { listEntries } from '../db.js';
 import { getTodayPrompt } from '../prompts.js';
@@ -168,7 +168,7 @@ async function renderJournalView(main) {
 
   document.getElementById('reflectionBtn')?.addEventListener('click', async () => {
     showToast('Building weekly reflection…');
-    state.reflectionText = await generateWeeklyReflection(recent, state.settings, (m) => showToast(m));
+    state.reflectionText = await generateWeeklyReflection(recent, state.settings, (m) => showToast(m), confirmModelDownload);
     render();
   });
 

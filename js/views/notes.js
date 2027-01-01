@@ -1,7 +1,7 @@
 /* Bolo Notes view. Extracted from app.js in v1.1. */
 
 import { state, saveSettings } from '../state.js';
-import { ICONS, escapeHtml, greeting, uid, showToast, recorderHtml, engineChipHtml } from '../ui.js';
+import { ICONS, escapeHtml, greeting, uid, showToast, recorderHtml, engineChipHtml, confirmModelDownload } from '../ui.js';
 import { startRecording, stopRecording, updateEngineBadge, renderEntryCard, bindEntryActions, render } from '../app.js';
 import { markPop } from '../effects.js';
 import { saveEntry, saveAudio, listEntries } from '../db.js';
@@ -155,7 +155,7 @@ async function renderNotesView(main) {
         state.settings.packId,
         getDictionaryTerms(state.settings.dictionary)
       );
-      const body = await processNote(raw, state.activeMode, state.settings, (m) => showToast(m));
+      const body = await processNote(raw, state.activeMode, state.settings, (m) => showToast(m), confirmModelDownload);
       const id = uid();
       await saveEntry({
         id,

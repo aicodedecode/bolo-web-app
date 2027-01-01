@@ -34,6 +34,8 @@ function stopViz() {
 /* Show three thinking orbs directly after an element while work is running.
    They disappear on the next render, which rebuilds the view. */
 export function fxOrbsAfter(selector) {
+  if (document.documentElement.classList.contains('fx-reduce')) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const anchor = document.querySelector(selector);
   if (!anchor || !anchor.parentElement) return;
   if (anchor.parentElement.querySelector(':scope > .fx-orbs')) return;

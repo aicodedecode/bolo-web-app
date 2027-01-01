@@ -6,6 +6,9 @@
  * v1.2.3: fatal mic/recognition errors abort the recording at once instead of
  * v1.2.4: thinking orbs cover the whole stop-to-save wait (transcription finalize,
  * recorder flush, save), held at least 600 ms so they read as feedback.
+ * v1.2.5: AI model downloads are sized and confirmed before they start, WebLLM
+ * progress is shaped into a short toast, 0.5B model option, Settings model card,
+ * sync section collapsed, motion toggle (html.fx-reduce mirrors the media query).
  * leaving the UI listening against a dead engine; recorder shows the reason inline.
  */
 
@@ -20,7 +23,7 @@ import { getBestMimeType, formatDuration } from './asr/helper.js';
 import { hasTinyASRWasm } from './asr/engine.js';
 import { streaks } from './insights.js';
 import { state, saveSettings, applyTheme } from './state.js';
-import { ICONS, escapeHtml, formatDate, uid, showToast, wordCount, modalResolver } from './ui.js';
+import { ICONS, escapeHtml, formatDate, uid, showToast, wordCount, modalResolver, confirmModelDownload } from './ui.js';
 import { renderNotesView } from './views/notes.js';
 import { renderAskView } from './views/ask.js';
 import { renderJournalView } from './views/journal.js';
@@ -297,7 +300,7 @@ async function stopRecording(targetKind = state.recordTarget) {
   const chosenMode = targetKind === 'journal' ? 'journal' : state.activeMode;
   fxOrbsAfter('#liveTranscript');
   showToast('Formatting note…');
-  const body = await processNote(raw, chosenMode, state.settings, (msg) => showToast(msg));
+  const body = await processNote(raw, chosenMode, state.settings, (msg) => showToast(msg), confirmModelDownload);
   const id = uid();
   const entry = {
     id,
@@ -336,7 +339,7 @@ async function runAskSearch(question) {
     : all;
   const results = searchBM25(searchable, question, { topK: 5 });
   state.askResults = results;
-  state.askAnswer = await answerQuestion(question, results, state.settings, (m) => showToast(m));
+  state.askAnswer = await answerQuestion(question, results, state.settings, (m) => showToast(m), confirmModelDownload);
 }
 
 function downloadMarkdown(entry) {
@@ -460,7 +463,7 @@ function bindEntryActions(container) {
       const target = entries.find((x) => x.id === id);
       if (!target) return;
       showToast(`Rewriting…`);
-      target.body = await processNote(target.raw || target.body, newMode, state.settings, (m) => showToast(m));
+      target.body = await processNote(target.raw || target.body, newMode, state.settings, (m) => showToast(m), confirmModelDownload);
       target.mode = newMode;
       await saveEntry(target);
       render();
@@ -624,6 +627,7 @@ if ('serviceWorker' in navigator) {
 
 state.route = parseRoute();
 applyTheme();
+document.documentElement.classList.toggle('fx-reduce', !!state.settings.reduceMotion);
 updateEngineBadge();
 render();
 
