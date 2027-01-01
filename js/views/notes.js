@@ -3,6 +3,7 @@
 import { state, saveSettings } from '../state.js';
 import { ICONS, escapeHtml, greeting, uid, showToast } from '../ui.js';
 import { startRecording, stopRecording, updateEngineBadge, renderEntryCard, bindEntryActions, render } from '../app.js';
+import { markPop } from '../effects.js';
 import { saveEntry, saveAudio } from '../db.js';
 import { searchBM25 } from '../search.js';
 import { getDictionaryTerms } from '../cleanup.js';
@@ -168,6 +169,7 @@ async function renderNotesView(main) {
         lang: state.settings.packId,
         createdAt: new Date().toISOString()
       });
+      markPop(id);
       await saveAudio(id, file, file.type || 'audio/mpeg');
       showToast('File transcribed.');
       render();

@@ -3,6 +3,7 @@
 import { state } from '../state.js';
 import { ICONS, escapeHtml, formatDate, formatAnswerWithCitations } from '../ui.js';
 import { startRecording, stopRecording, runAskSearch, render } from '../app.js';
+import { fxOrbsAfter } from '../effects.js';
 
 async function renderAskView(main) {
   main.innerHTML = `
@@ -61,6 +62,7 @@ async function renderAskView(main) {
     const q = document.getElementById('askInput')?.value.trim();
     if (!q) return;
     state.askQuestion = q;
+    fxOrbsAfter('.ask-box');
     await runAskSearch(q);
     render();
   };

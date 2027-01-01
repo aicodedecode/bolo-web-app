@@ -1,11 +1,11 @@
-/* Service Worker for Bolo v1.1
+/* Service Worker for Bolo v1.2
  * App code: network-first (updates show on the next open), cache fallback offline.
  * Fonts, icons and the ~0.9 MB TinyASR wasm: cache-first, and the wasm is only
  * downloaded when offline speech is first used instead of on every first visit.
  * Same-origin asset matches ignore query strings, so ?v= cache busting is no
  * longer needed on three separate hand-edited lists.
  */
-const CACHE_NAME = 'bolo-shell-v1.1.0';
+const CACHE_NAME = 'bolo-shell-v1.2.0';
 const APP_SHELL = [
   './',
   './index.html',
@@ -14,7 +14,9 @@ const APP_SHELL = [
   './terms.html',
   './manifest.json',
   './css/app.css',
+  './css/effects.css',
   './js/app.js',
+  './js/effects.js',
   './js/state.js',
   './js/ui.js',
   './js/db.js',

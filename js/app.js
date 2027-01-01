@@ -1,4 +1,4 @@
-/* Bolo v1.1 SPA core - router, recorder, waveform, shared entry rendering.
+/* Bolo v1.2 SPA core - router, recorder, waveform, shared entry rendering.
  * v1.1: module split (views/ per tab, shared state and UI helpers), PBKDF2 journal PIN,
  * sync tombstones, multi-file backup export, dir="auto" for RTL transcripts,
  * audio object-URL cleanup, journal prompt off-by-one fix.
@@ -6,6 +6,7 @@
  */
 
 import { saveEntry, listEntries, deleteEntry, saveAudio, getAudio } from './db.js';
+import { fxOrbsAfter, markPop, popClass } from './effects.js';
 import { searchBM25 } from './search.js';
 import { getDictionaryTerms, makeTitle } from './cleanup.js';
 import { getAllModes } from './prompts.js';
@@ -167,6 +168,8 @@ function startWaveform(stream) {
       let sum = 0;
       for (let i = 0; i < data.length; i++) { const v = (data[i] - 128) / 128; sum += v * v; }
       const rms = Math.min(1, Math.sqrt(sum / data.length) * 4.5);
+      const micBtn = document.querySelector('.mic-btn');
+      if (micBtn) micBtn.style.setProperty('--mic-level', rms.toFixed(3));
       const bar = 3 * dpr, gap = 3 * dpr, n = Math.floor(cw / (bar + gap));
       levels.push(rms);
       while (levels.length > n) levels.shift();
@@ -237,12 +240,14 @@ async function stopRecording(targetKind = state.recordTarget) {
 
   if (targetKind === 'ask') {
     state.askQuestion = raw;
+    fxOrbsAfter('#liveTranscript');
     await runAskSearch(raw);
     render();
     return raw;
   }
 
   const chosenMode = targetKind === 'journal' ? 'journal' : state.activeMode;
+  fxOrbsAfter('#liveTranscript');
   showToast('Formatting note…');
   const body = await processNote(raw, chosenMode, state.settings, (msg) => showToast(msg));
   const id = uid();
@@ -264,6 +269,7 @@ async function stopRecording(targetKind = state.recordTarget) {
   };
 
   await saveEntry(entry);
+  markPop(entry.id);
   if (blob && blob.size > 0) {
     await saveAudio(id, blob, blob.type || 'audio/webm');
   }
@@ -329,7 +335,7 @@ function renderEntryCard(entry) {
   const allModes = getAllModes(state.settings.customModes);
   const modeLabel = allModes.find((m) => m.id === entry.mode)?.label || entry.mode || 'clean';
   return `
-    <article class="entry-card" data-id="${escapeHtml(entry.id)}">
+    <article class="entry-card${popClass(entry.id)}" data-id="${escapeHtml(entry.id)}">
       <div class="entry-meta">
         <span>${escapeHtml(formatDate(entry.createdAt))}</span>
         <span class="entry-tag">${escapeHtml(modeLabel)}</span>
