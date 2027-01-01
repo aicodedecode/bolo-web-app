@@ -4,6 +4,8 @@
  * audio object-URL cleanup, journal prompt off-by-one fix.
  * Views live in ./views/*.js; shared state in ./state.js; UI helpers in ./ui.js.
  * v1.2.3: fatal mic/recognition errors abort the recording at once instead of
+ * v1.2.4: thinking orbs cover the whole stop-to-save wait (transcription finalize,
+ * recorder flush, save), held at least 600 ms so they read as feedback.
  * leaving the UI listening against a dead engine; recorder shows the reason inline.
  */
 
@@ -177,6 +179,12 @@ function abortRecording(message) {
   render();
 }
 
+// Keep the orbs (or the formatting state) on screen long enough to read as feedback.
+async function minOrbDelay(fromMs) {
+  const elapsed = Date.now() - fromMs;
+  if (elapsed < 600) await new Promise((resolve) => setTimeout(resolve, 600 - elapsed));
+}
+
 function startWaveformLater(stream) {
   // after render() has drawn the canvas
   setTimeout(() => { if (state.isRecording) startWaveform(stream); }, 0);
@@ -237,6 +245,8 @@ async function stopRecording(targetKind = state.recordTarget) {
   state.isRecording = false;
   clearInterval(state.timerInterval);
   cancelAnimationFrame(state.rafId);
+  fxOrbsAfter('#liveTranscript');
+  const stopShownAt = Date.now();
   const wasMode = state.engineMode;
   let liveText = '';
   if (wasMode === 'tinyasr') {
@@ -279,6 +289,7 @@ async function stopRecording(targetKind = state.recordTarget) {
     state.askQuestion = raw;
     fxOrbsAfter('#liveTranscript');
     await runAskSearch(raw);
+    await minOrbDelay(stopShownAt);
     render();
     return raw;
   }
@@ -313,6 +324,7 @@ async function stopRecording(targetKind = state.recordTarget) {
   state.liveTranscript = '';
   state.journalTags = '';
   showToast(targetKind === 'journal' ? 'Journal entry saved.' : 'Note saved.');
+  await minOrbDelay(stopShownAt);
   render();
   return entry;
 }
