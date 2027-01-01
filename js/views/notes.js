@@ -4,7 +4,7 @@ import { state, saveSettings } from '../state.js';
 import { ICONS, escapeHtml, greeting, uid, showToast } from '../ui.js';
 import { startRecording, stopRecording, updateEngineBadge, renderEntryCard, bindEntryActions, render } from '../app.js';
 import { markPop } from '../effects.js';
-import { saveEntry, saveAudio } from '../db.js';
+import { saveEntry, saveAudio, listEntries } from '../db.js';
 import { searchBM25 } from '../search.js';
 import { getDictionaryTerms } from '../cleanup.js';
 import { getAllModes } from '../prompts.js';
