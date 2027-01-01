@@ -1,52 +1,120 @@
-# Bolo — Agent Handoff & Documentation
+<div align="center">
 
-**Bolo** (*"speak"* in Hindi) is a free, open-source, offline-first voice app built as a static site (plain HTML, CSS, ES modules — no build step).
+# Bolo
 
-## Core Tools
-1. **Voice to Note:** Live dictation, audio/video file upload, 5 note modes (`Clean note`, `Key points`, `To-do list`, `Email`, `Journal`), rewrite into another mode, inline editing, copy, `.md` export, audio playback, personal dictionary, and custom writing rules.
-2. **Ask your Notes:** Local Unicode-aware BM25 search across notes and journal entries (handles English, Hindi, Tamil, Bengali, Telugu, Arabic, CJK), with inline `[1][2]` citations by typing or voice.
-3. **Voice Journal:** Daily prompt, mood selection, tags, 7-day mood strip, streak counter, and weekly reflection.
+**Speak. Bolo writes it up. Private, offline-first voice notes in your browser.**
 
-## Run Locally
+*Bolo means "speak" in Hindi.*
+
+[![Live app](https://img.shields.io/badge/Live%20app-open-F0442C.svg)](https://aicodedecode.github.io/bolo-web-app/)
+[![Deploy](https://github.com/aicodedecode/bolo-web-app/actions/workflows/pages.yml/badge.svg)](https://github.com/aicodedecode/bolo-web-app/actions/workflows/pages.yml)
+[![Sponsor](https://img.shields.io/badge/%E2%99%A5-Sponsor-ea4aaa.svg)](https://github.com/sponsors/aicodedecode)
+![Version](https://img.shields.io/badge/version-0.9-111113.svg)
+![No build step](https://img.shields.io/badge/build-none-1F9D61.svg)
+
+**[▶ Open Bolo](https://aicodedecode.github.io/bolo-web-app/)** ·
+**[Landing page](https://aicodedecode.github.io/bolo-web-app/landing.html)** ·
+**[♥ Sponsor](https://github.com/sponsors/aicodedecode)** ·
+**[Report a bug](https://github.com/aicodedecode/bolo-web-app/issues)**
+
+<img src="docs/screenshots/recording.jpg" alt="Bolo recording offline on a phone" width="300" />
+
+</div>
+
+---
+
+## What it does
+
+Tap the mic, talk, and Bolo turns your words into a clean note, key points, a to-do list, an email or a journal entry. Everything stays on your device.
+
+- **Voice to Note**: live dictation, audio and video file upload, five note modes plus your own custom modes, one-tap rewrite into another mode, inline editing, tick-off to-do lists, copy, `.md` export and audio playback.
+- **Offline speech in 30 languages**: on-device [TinyASR](https://github.com/dkaraush/tinyasr) WebAssembly engine. Download a language model once (about 30 to 40 MB) and dictation works with no internet. Without it, Bolo falls back to your browser's speech recognition.
+- **Ask your notes**: type or speak a question and get an answer with clickable `[1][2]` citations from your own notes. Local Unicode BM25 search that handles Indic scripts, Arabic and CJK.
+- **Voice journal**: a daily prompt, mood and tags, a 7-day mood strip, streaks, a 14-day mood chart, a weekly reflection and an optional passcode lock.
+- **Your rules**: personal dictionary (`heard => spelled`), voice shortcuts, custom writing rules, and optional AI rewriting with WebLLM in the browser or any OpenAI-compatible server such as Ollama or LM Studio.
+- **Private by design**: notes and audio live in IndexedDB in your browser. No account, no server, nothing uploaded. JSON backup and restore included.
+- **Modern, mobile-first UI**: light and dark themes, works as an installable-style PWA shell with an offline cache.
+
+## Screenshots
+
+<img src="docs/screenshots/screens.jpg" alt="Notes, Ask, Journal and dark mode on mobile" width="100%" />
+
+<img src="docs/screenshots/desktop.jpg" alt="Bolo on desktop" width="100%" />
+
+## Languages
+
+English · Hindi (Hinglish, English words kept) · Hindi (pure Devanagari) · Marathi · Urdu · Bengali · Gujarati · Punjabi · Odia · Assamese · Tamil · Telugu · Kannada · Malayalam · Spanish · Portuguese · Italian · French · German · Russian · Arabic · Chinese (Simplified) · Japanese · Korean · Turkish · Indonesian · Vietnamese · Persian · Polish · Dutch
+
+Pick a language in **Settings → Speech language** and tap **Download** to go fully offline. Languages that share a model download it only once.
+
+## Run locally
+
+No build step. Plain HTML, CSS and ES modules.
+
 ```bash
+git clone https://github.com/aicodedecode/bolo-web-app.git
+cd bolo-web-app
 python3 -m http.server 8080
 ```
-Open `http://localhost:8080` in Chrome or Edge.
 
-## Architecture
-- `index.html` — App shell, sidebar, mobile bottom nav
-- `sw.js` — Injects COOP/COEP headers for WASM threads + caches app shell
-- `css/app.css` — Paper theme, dark mode, single red accent for recording
-- `js/app.js` — Router (`#/notes`, `#/ask`, `#/journal`, `#/settings`), recorder, waveform, views
-- `js/db.js` — IndexedDB (`entries` and `audio` stores), JSON export/import, wipe
-- `js/search.js` — Unicode BM25 search engine
-- `js/cleanup.js` — Deterministic filler cleanup, personal dictionary, rule-based formatting
-- `js/prompts.js` — Prompts for 5 note modes, daily journal prompts, cited Ask, weekly reflection
-- `js/llm.js` — Pluggable AI layer (`off`, `webllm` Qwen2.5 1.5B, or OpenAI-compatible/Ollama)
-- `js/asr/packs.js` — 30 TinyASR languages mapped to the real Hugging Face model files, cached via Cache API
-- `js/asr/threads.js` — `crossOriginIsolated` + thread detection
-- `js/asr/helper.js` — Audio decoding to 16 kHz mono PCM, duration formatter, MIME picker
-- `js/asr/tinyasr-core.js` — JS binding over the TinyASR WebAssembly C API (live sessions + file transcription)
-- `js/asr/worker.js` — Web Worker that runs TinyASR off the main thread
-- `js/asr/engine.js` — Offline TinyASR live dictation (AudioWorklet → 16 kHz → worker) once a language model is downloaded; Web Speech API fallback otherwise
-- `vendor/tinyasr/` — bundled TinyASR WebAssembly engine (Apache-2.0)
-- `.github/workflows/pages.yml` — Static GitHub Pages deploy workflow
-- `DESIGN.md` — Theme tokens and antislop guidelines
+Open `http://localhost:8080` in a recent Chrome, Edge, Firefox or Safari and allow the microphone.
 
-## Next Steps (in order)
-1. Smoke test locally with `python3 -m http.server 8080` (mic flow, IndexedDB persistence, BM25 Hindi/English queries, WebLLM under COEP).
-2. Drop compiled `tinyasr.js` / `tinyasr.wasm` into `vendor/tinyasr/` (from `https://github.com/dkaraush/tinyasr`) and verify Hugging Face `.tzf.gz` pack decompression.
-3. Add auto language detection with `tinylid` (3.9 MB).
-4. Add PWA `manifest.json` + icons for installable offline shell.
-5. Move WebLLM into a dedicated Web Worker and add local embeddings for hybrid search.
-6. Add custom modes and voice shortcuts.
-7. Build Chrome extension variant for dictating into any website.
-8. Add journal passcode lock and mood trend charts.
-9. Package desktop app via Tauri v2.
-10. Add landing page, Privacy Policy, and Terms (use Cloudflare Pages instead of GitHub Pages if monetizing).
+## Deploy
 
-## Known Risks & Notes
-- **Background chatter:** TinyASR can drop words or return empty text when multiple voices talk in the background.
-- **Numbers:** Verify numeric formatting in raw transcripts.
-- **Hosting:** GitHub Pages disallows commercial SaaS; deploy to Cloudflare Pages if you charge.
-- **License note:** Verify current license on `TelegramMessenger/TinyASR` (Apache-2.0 as of Dec 29, 2026) before commercial distribution.
+Every push to `main` deploys to GitHub Pages through `.github/workflows/pages.yml` (Settings → Pages → Source: GitHub Actions). Any static host works, for example Cloudflare Pages or Netlify.
+
+## Project structure
+
+| Path | What it is |
+|---|---|
+| `index.html`, `css/app.css`, `fonts/` | App shell, design system, self-hosted Geist and Instrument Serif |
+| `js/app.js` | Router, recorder, waveform and all views |
+| `js/asr/` | TinyASR binding, Web Worker, language packs, Web Speech fallback |
+| `js/db.js` | IndexedDB storage, backup and restore |
+| `js/search.js` | Unicode BM25 search for Ask |
+| `js/cleanup.js`, `js/prompts.js`, `js/llm.js` | Rule-based cleanup, note mode prompts, optional AI layer |
+| `vendor/tinyasr/` | Bundled TinyASR WebAssembly engine (Apache-2.0) |
+| `sw.js` | Offline cache and cross-origin isolation headers |
+| `landing.html`, `privacy.html`, `terms.html` | Public pages |
+| `DESIGN.md` | Design tokens and component rules |
+
+## Known limits
+
+- Background chatter or several voices at once can make the recogniser drop words.
+- Check numbers in raw transcripts.
+- GitHub Pages is not meant for paid SaaS. Use Cloudflare Pages or similar if you charge.
+
+## Credits
+
+- Speech engine: [TinyASR](https://github.com/dkaraush/tinyasr) by dkaraush, models from [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) (Apache-2.0).
+- Fonts: [Geist](https://vercel.com/font) and [Instrument Serif](https://fonts.google.com/specimen/Instrument+Serif) (SIL Open Font License).
+
+## Founder
+
+Built and maintained by **[Abhit Tomar](https://www.linkedin.com/in/abhit-tomar-146a23290)**, founder and developer ([portfolio](https://aicodedecode.github.io/portfolio/)).
+
+| Project | What it is |
+|---|---|
+| **[museaicodes.com](https://www.museaicodes.com?utm_source=github&utm_medium=readme&utm_campaign=bolo-web-app)** | Independent guide hub for Meta's Muse AI |
+| **[Awesome Muse Skills](https://github.com/aicodedecode/awesome-muse-skills)** | Community catalog of portable `SKILL.md` agent skills |
+| **[ProfitAI.in](https://profitai.in)** | Practical AI tools for business and creators |
+| **[EditPDF](https://editpdf.profitai.in)** | Free in-browser PDF editor, nothing uploaded |
+| **[Dayfolio](https://play.google.com/store/apps/details?id=com.profitai.dayfolios)** | Offline-first daily planner and journal app for Android |
+| **[FogClear](https://aicodedecode.github.io/fogclear/)** | Real-time on-device fog and low-light camera enhancement |
+
+Follow: [LinkedIn](https://www.linkedin.com/in/abhit-tomar-146a23290) ·
+[GitHub @aicodedecode](https://github.com/aicodedecode) ·
+[Telegram @museaicode](https://t.me/museaicode) ·
+[Instagram @museaicodes](https://www.instagram.com/museaicodes)
+
+## Support & sponsorship
+
+Bolo is free, private and built in the open. If it saves you time, please help keep it going:
+
+- **Sponsor on GitHub**: [github.com/sponsors/aicodedecode](https://github.com/sponsors/aicodedecode), monthly or one-time. Sponsors are credited in this README.
+- **Sponsor directly or partner**: email [aiprofit.in@gmail.com](mailto:aiprofit.in@gmail.com).
+- **Star and share**: free, and it is how new people find Bolo.
+
+Sponsorship goes to new languages, offline models, testing on real phones and hosting.
+
+**Need help?** Open an [issue](https://github.com/aicodedecode/bolo-web-app/issues) with your phone or browser and what you tapped. See [SUPPORT.md](SUPPORT.md).
