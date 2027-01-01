@@ -1,5 +1,8 @@
-/* Service Worker for Bolo v0.9 */
-const CACHE_NAME = 'bolo-shell-v0.9';
+/* Service Worker for Bolo v1.0
+ * App code: network-first (updates show on the next open), cache fallback offline.
+ * Fonts, icons and the ~0.9 MB TinyASR wasm: cache-first, and the wasm is only
+ * downloaded when offline speech is first used instead of on every first visit. */
+const CACHE_NAME = 'bolo-shell-v1.0';
 const APP_SHELL = [
   './',
   './index.html',
@@ -21,8 +24,8 @@ const APP_SHELL = [
   './js/asr/helper.js',
   './js/asr/packs.js',
   './js/asr/tinyasr-core.js',
-  './vendor/tinyasr/tinyasr.wasm',
-  './vendor/tinyasr/tinyasr-relaxed.wasm',
+  './js/insights.js',
+  './icons/icon-192.png',
   './fonts/geist.woff2',
   './fonts/geist-mono.woff2',
   './fonts/instrument-serif.woff2'
@@ -61,18 +64,43 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  event.respondWith(
-    caches.match(request).then((cached) => {
-      const networkFetch = fetch(request)
-        .then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return withIsolationHeaders(res);
-        })
-        .catch(() => cached && withIsolationHeaders(cached));
-      return cached ? withIsolationHeaders(cached) : networkFetch;
-    })
-  );
+  const isStatic = /\.(woff2|wasm|png|jpg|svg)$/.test(url.pathname);
+  event.respondWith(isStatic ? cacheFirst(request) : networkFirst(request));
 });
+
+async function cacheFirst(request) {
+  const cached = await caches.match(request);
+  if (cached) return withIsolationHeaders(cached);
+  const res = await fetch(request);
+  if (res && res.ok) {
+    const copy = res.clone();
+    caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+  }
+  return withIsolationHeaders(res);
+}
+
+async function networkFirst(request) {
+  try {
+    // On a slow connection fall back to the cached copy after 4 s.
+    const res = await Promise.race([
+      fetch(request),
+      new Promise((resolve, reject) => setTimeout(async () => {
+        const cached = await caches.match(request);
+        cached ? resolve(cached) : reject(new Error('timeout'));
+      }, 4000))
+    ]);
+    if (res && res.ok) {
+      const copy = res.clone();
+      caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+    }
+    return withIsolationHeaders(res);
+  } catch (err) {
+    const cached = await caches.match(request, { ignoreSearch: request.mode === 'navigate' });
+    if (cached) return withIsolationHeaders(cached);
+    if (request.mode === 'navigate') {
+      const shell = await caches.match('./index.html');
+      if (shell) return withIsolationHeaders(shell);
+    }
+    throw err;
+  }
+}

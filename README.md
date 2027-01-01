@@ -9,7 +9,7 @@
 [![Live app](https://img.shields.io/badge/Live%20app-open-F0442C.svg)](https://aicodedecode.github.io/bolo-web-app/)
 [![Deploy](https://github.com/aicodedecode/bolo-web-app/actions/workflows/pages.yml/badge.svg)](https://github.com/aicodedecode/bolo-web-app/actions/workflows/pages.yml)
 [![Sponsor](https://img.shields.io/badge/%E2%99%A5-Sponsor-ea4aaa.svg)](https://github.com/sponsors/aicodedecode)
-![Version](https://img.shields.io/badge/version-0.9-111113.svg)
+![Version](https://img.shields.io/badge/version-1.0-111113.svg)
 ![No build step](https://img.shields.io/badge/build-none-1F9D61.svg)
 
 **[▶ Open Bolo](https://aicodedecode.github.io/bolo-web-app/)** ·
