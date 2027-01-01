@@ -33,3 +33,4 @@ jobs:
           git rm -q .github/bd-apply.py .github/bd-payload.b64 .github/bd-apply.yml || true
           git commit -m "chore: remove v1.1 apply scaffolding" || echo "nothing to commit"
           git push
+# stamp: trigger apply run
