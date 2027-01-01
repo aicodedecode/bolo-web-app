@@ -1,6 +1,6 @@
 {
   "name": "bolo-web-app",
-  "version": "1.2.6",
+  "version": "1.2.7",
   "private": true,
   "type": "module",
   "description": "Bolo — private, offline-first voice notes with on-device speech recognition and local BM25 search",
