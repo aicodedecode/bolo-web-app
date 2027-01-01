@@ -1,9 +1,9 @@
-name: Apply Bolo v1.2
+name: Apply Bolo v1.2.1 notes fix
 
 on:
   push:
     branches: ["main"]
-    paths: [".github/bd2-payload.b64", ".github/workflows/apply-v12.yml"]
+    paths: [".github/bd3-payload.b64", ".github/workflows/apply-v12.yml"]
   workflow_dispatch:
 
 permissions:
@@ -19,18 +19,18 @@ jobs:
           node-version: 20
       - name: Decode, verify, apply, test
         run: |
-          python3 -c "import base64,hashlib; d=base64.b64decode(open('.github/bd2-payload.b64').read()); h=hashlib.sha256(d).hexdigest(); assert h=='29a2596610f5a4ad163c84cb2c80190cf9c55f614bd280d854ec9f8fe75b1b66', 'sha mismatch: '+h; open('.github/bd2-apply.py','w').write(d.decode('utf-8'))"
-          BOLO_ROOT=$PWD python3 .github/bd2-apply.py
+          python3 -c "import base64,hashlib; d=base64.b64decode(open('.github/bd3-payload.b64').read()); h=hashlib.sha256(d).hexdigest(); assert h=='e91121e69669b003cd2e805bc41da184726a159a0e3d6b60ea433550e385ad54', 'sha mismatch: '+h; open('.github/bd3-apply.py','w').write(d.decode('utf-8'))"
+          BOLO_ROOT=$PWD python3 .github/bd3-apply.py
           npm test
       - name: Commit and push
         run: |
           git config user.name "Abhit Tomar"
           git config user.email "aiprofit.in@gmail.com"
           git add -A
-          git commit -m "v1.2: level-reactive mic, playback wave bars + beam, save pop, ask orbs" || echo "nothing to commit"
+          git commit -m "v1.2.1: fix missing listEntries import in notes.js" || echo "nothing to commit"
           git push origin HEAD:main
       - name: Remove scaffolding
         run: |
-          git rm -q .github/bd2-apply.py .github/bd2-payload.b64 || true
-          git commit -m "chore: remove v1.2 apply scaffolding" || echo "nothing to commit"
+          git rm -q .github/bd3-apply.py .github/bd3-payload.b64 || true
+          git commit -m "chore: remove v1.2.1 apply scaffolding" || echo "nothing to commit"
           git push origin HEAD:main
