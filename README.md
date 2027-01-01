@@ -32,7 +32,7 @@ Tap the mic, talk, and Bolo turns your words into a clean note, key points, a to
 - **Ask your notes**: type or speak a question and get an answer with clickable `[1][2]` citations from your own notes. Local Unicode BM25 search that handles Indic scripts, Arabic and CJK.
 - **Voice journal**: a daily prompt, mood and tags, a 7-day mood strip, streaks, a 14-day mood chart, a weekly reflection and an optional passcode lock.
 - **Your rules**: personal dictionary (`heard => spelled`), voice shortcuts, custom writing rules, and optional AI rewriting with WebLLM in the browser or any OpenAI-compatible server such as Ollama or LM Studio.
-- **Private by design**: notes and audio live in IndexedDB in your browser. No account, no server, nothing uploaded. JSON backup and restore included.
+- **Private by design**: notes and audio live in IndexedDB in your browser. No account, no server, no Bolo backend. With a downloaded language model, speech never leaves your device. Without one, Bolo uses your browser's built-in speech service, which follows the browser vendor's privacy terms. JSON backup and restore included.
 - **Modern, mobile-first UI**: light and dark themes, works as an installable-style PWA shell with an offline cache.
 
 ## Screenshots
@@ -59,6 +59,8 @@ python3 -m http.server 8080
 
 Open `http://localhost:8080` in a recent Chrome, Edge, Firefox or Safari and allow the microphone.
 
+Tests for the pure modules (search, cleanup, prompts, insights) run with `npm test` on Node 18 or newer.
+
 ## Deploy
 
 Every push to `main` deploys to GitHub Pages through `.github/workflows/pages.yml` (Settings → Pages → Source: GitHub Actions). Any static host works, for example Cloudflare Pages or Netlify.
@@ -68,13 +70,16 @@ Every push to `main` deploys to GitHub Pages through `.github/workflows/pages.ym
 | Path | What it is |
 |---|---|
 | `index.html`, `css/app.css`, `fonts/` | App shell, design system, self-hosted Geist and Instrument Serif |
-| `js/app.js` | Router, recorder, waveform and all views |
+| `js/app.js` | Router, recorder, waveform and shared entry rendering |
+| `js/state.js`, `js/ui.js` | Shared state, settings, PBKDF2 passcode hashing and UI helpers |
+| `js/views/` | One module per tab: notes, ask, journal, insights, settings |
 | `js/asr/` | TinyASR binding, Web Worker, language packs, Web Speech fallback |
 | `js/db.js` | IndexedDB storage, backup and restore |
 | `js/search.js` | Unicode BM25 search for Ask |
 | `js/cleanup.js`, `js/prompts.js`, `js/llm.js` | Rule-based cleanup, note mode prompts, optional AI layer |
 | `vendor/tinyasr/` | Bundled TinyASR WebAssembly engine (Apache-2.0) |
 | `sw.js` | Offline cache and cross-origin isolation headers |
+| `test/`, `package.json` | Node test runner for the pure modules (`npm test`, Node 18+) |
 | `landing.html`, `privacy.html`, `terms.html` | Public pages |
 | `DESIGN.md` | Design tokens and component rules |
 
@@ -83,6 +88,10 @@ Every push to `main` deploys to GitHub Pages through `.github/workflows/pages.ym
 - Background chatter or several voices at once can make the recogniser drop words.
 - Check numbers in raw transcripts.
 - GitHub Pages is not meant for paid SaaS. Use Cloudflare Pages or similar if you charge.
+
+## License
+
+MIT for Bolo's own code — see [LICENSE](LICENSE). Bundled engines and fonts keep their own licenses: TinyASR (Apache-2.0), Geist and Instrument Serif (SIL Open Font License).
 
 ## Credits
 

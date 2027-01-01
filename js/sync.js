@@ -1,5 +1,5 @@
-/* Optional Supabase REST sync client for Bolo v0.6.
- * Disabled by default — makes zero network calls unless the user configures
+/* Optional Supabase REST sync client for Bolo v1.1.
+ * Disabled by default - makes zero network calls unless the user configures
  * their own Supabase Project URL and anon key in Settings.
  *
  * Expected table schema (run once in Supabase SQL Editor):
@@ -8,9 +8,11 @@
  *     payload jsonb not null,
  *     updated_at timestamptz not null default now()
  *   );
+ * Deletions sync as rows whose payload is { tombstone: true, deletedAt }, so a
+ * note deleted on one device is not resurrected by a pull on another.
  */
 
-import { listEntries, saveEntry } from './db.js';
+import { listEntries, listTombstones, saveEntry, deleteEntry } from './db.js';
 
 function getConfig(settings) {
   const url = (settings.supabaseUrl || '').trim().replace(/\/+$/, '');
@@ -33,14 +35,18 @@ function makeHeaders(key) {
 
 export async function pushEntriesToSupabase(settings) {
   const { url, key, table } = getConfig(settings);
-  const entries = await listEntries();
-  if (!entries.length) return 0;
-
+  const [entries, tombstones] = await Promise.all([listEntries(), listTombstones()]);
   const rows = entries.map((e) => ({
     id: e.id,
     payload: e,
     updated_at: e.updatedAt || e.createdAt || new Date().toISOString()
   }));
+  rows.push(...tombstones.map((t) => ({
+    id: t.id,
+    payload: { tombstone: true, deletedAt: t.deletedAt },
+    updated_at: t.deletedAt || new Date().toISOString()
+  })));
+  if (!rows.length) return 0;
 
   const res = await fetch(`${url}/rest/v1/${table}?on_conflict=id`, {
     method: 'POST',
@@ -69,18 +75,31 @@ export async function pullEntriesFromSupabase(settings) {
   }
 
   const rows = await res.json();
-  const local = await listEntries();
+  const [local, tombstones] = await Promise.all([listEntries(), listTombstones()]);
   const localMap = new Map(local.map((e) => [e.id, e]));
+  const tombMap = new Map(tombstones.map((t) => [t.id, new Date(t.deletedAt || 0).getTime()]));
   let merged = 0;
 
   for (const row of rows || []) {
     const remote = row.payload;
     if (!remote?.id) continue;
-    const existing = localMap.get(remote.id);
+
+    // a tombstone row from another device: honour the deletion locally too
+    if (remote.tombstone) {
+      const deletedAt = new Date(remote.deletedAt || row.updated_at || 0).getTime();
+      if (localMap.has(remote.id) && deletedAt >= (tombMap.get(remote.id) || 0)) {
+        await deleteEntry(remote.id);
+      }
+      continue;
+    }
+
     const remoteTime = new Date(remote.updatedAt || row.updated_at || remote.createdAt || 0).getTime();
+    const existing = localMap.get(remote.id);
     const localTime = existing
       ? new Date(existing.updatedAt || existing.createdAt || 0).getTime()
       : -1;
+    // deleted here and not edited since: do not resurrect
+    if (tombMap.has(remote.id) && (tombMap.get(remote.id) || 0) >= remoteTime) continue;
     if (!existing || remoteTime > localTime) {
       await saveEntry(remote);
       merged++;

@@ -9,9 +9,10 @@
  */
 
 const DB_NAME = 'bolo-local-db';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const STORE_ENTRIES = 'entries';
 const STORE_AUDIO = 'audio';
+const STORE_DELETED = 'deleted';
 
 let dbPromise = null;
 
@@ -28,6 +29,9 @@ function openDB() {
       }
       if (!db.objectStoreNames.contains(STORE_AUDIO)) {
         db.createObjectStore(STORE_AUDIO, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(STORE_DELETED)) {
+        db.createObjectStore(STORE_DELETED, { keyPath: 'id' });
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -75,11 +79,23 @@ export async function listEntries(kind = null) {
 export async function deleteEntry(id) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction([STORE_ENTRIES, STORE_AUDIO], 'readwrite');
+    const tx = db.transaction([STORE_ENTRIES, STORE_AUDIO, STORE_DELETED], 'readwrite');
     tx.objectStore(STORE_ENTRIES).delete(id);
     tx.objectStore(STORE_AUDIO).delete(id);
+    // tombstone: sync uses this so a deletion on one device is not undone by a pull on another
+    tx.objectStore(STORE_DELETED).put({ id, deletedAt: new Date().toISOString() });
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function listTombstones() {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_DELETED, 'readonly');
+    const req = tx.objectStore(STORE_DELETED).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(tx.error);
   });
 }
 
@@ -191,19 +207,20 @@ export async function exportAllData({ includeAudio = false } = {}) {
   }
   return {
     app: 'bolo',
-    version: 2,
+    version: 3,
     includesAudio: includeAudio,
     exportedAt: new Date().toISOString(),
     entries,
-    audio
+    audio,
+    tombstones: await listTombstones()
   };
 }
 
-export async function importEntries(entries, audioItems = []) {
+export async function importEntries(entries, audioItems = [], tombstones = []) {
   if (!Array.isArray(entries)) throw new Error('Invalid backup format.');
   const db = await openDB();
   await new Promise((resolve, reject) => {
-    const tx = db.transaction([STORE_ENTRIES, STORE_AUDIO], 'readwrite');
+    const tx = db.transaction([STORE_ENTRIES, STORE_AUDIO, STORE_DELETED], 'readwrite');
     const eStore = tx.objectStore(STORE_ENTRIES);
     for (const item of entries) {
       if (item && item.id) eStore.put(item);
@@ -211,14 +228,20 @@ export async function importEntries(entries, audioItems = []) {
     if (Array.isArray(audioItems) && audioItems.length) {
       const aStore = tx.objectStore(STORE_AUDIO);
       for (const a of audioItems) {
-        if (a && a.id && a.dataUrl) {
+        if (a && a.id && (a.blob || a.dataUrl)) {
           aStore.put({
             id: a.id,
-            blob: dataUrlToBlob(a.dataUrl, a.mimeType),
+            blob: a.blob || dataUrlToBlob(a.dataUrl, a.mimeType),
             mimeType: a.mimeType || 'audio/webm',
             savedAt: a.savedAt || new Date().toISOString()
           });
         }
+      }
+    }
+    if (Array.isArray(tombstones) && tombstones.length) {
+      const dStore = tx.objectStore(STORE_DELETED);
+      for (const t of tombstones) {
+        if (t && t.id) dStore.put({ id: t.id, deletedAt: t.deletedAt || new Date().toISOString() });
       }
     }
     tx.oncomplete = () => resolve();
@@ -230,9 +253,10 @@ export async function importEntries(entries, audioItems = []) {
 export async function wipeAllData() {
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction([STORE_ENTRIES, STORE_AUDIO], 'readwrite');
+    const tx = db.transaction([STORE_ENTRIES, STORE_AUDIO, STORE_DELETED], 'readwrite');
     tx.objectStore(STORE_ENTRIES).clear();
     tx.objectStore(STORE_AUDIO).clear();
+    tx.objectStore(STORE_DELETED).clear();
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });

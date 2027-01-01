@@ -1,8 +1,11 @@
-/* Service Worker for Bolo v1.0
+/* Service Worker for Bolo v1.1
  * App code: network-first (updates show on the next open), cache fallback offline.
  * Fonts, icons and the ~0.9 MB TinyASR wasm: cache-first, and the wasm is only
- * downloaded when offline speech is first used instead of on every first visit. */
-const CACHE_NAME = 'bolo-shell-v1.0.2';
+ * downloaded when offline speech is first used instead of on every first visit.
+ * Same-origin asset matches ignore query strings, so ?v= cache busting is no
+ * longer needed on three separate hand-edited lists.
+ */
+const CACHE_NAME = 'bolo-shell-v1.1.0';
 const APP_SHELL = [
   './',
   './index.html',
@@ -10,21 +13,28 @@ const APP_SHELL = [
   './privacy.html',
   './terms.html',
   './manifest.json',
-  './css/app.css?v=1.0.2',
-  './js/app.js?v=1.0.2',
+  './css/app.css',
+  './js/app.js',
+  './js/state.js',
+  './js/ui.js',
   './js/db.js',
   './js/sync.js',
   './js/search.js',
   './js/cleanup.js',
   './js/prompts.js',
   './js/llm.js',
+  './js/insights.js',
   './js/asr/engine.js',
   './js/asr/worker.js',
   './js/asr/threads.js',
   './js/asr/helper.js',
   './js/asr/packs.js',
   './js/asr/tinyasr-core.js',
-  './js/insights.js',
+  './js/views/notes.js',
+  './js/views/ask.js',
+  './js/views/journal.js',
+  './js/views/insights.js',
+  './js/views/settings.js',
   './icons/icon-192.png',
   './fonts/geist.woff2',
   './fonts/geist-mono.woff2',
@@ -69,7 +79,7 @@ self.addEventListener('fetch', (event) => {
 });
 
 async function cacheFirst(request) {
-  const cached = await caches.match(request);
+  const cached = await caches.match(request, { ignoreSearch: true });
   if (cached) return withIsolationHeaders(cached);
   const res = await fetch(request);
   if (res && res.ok) {
@@ -85,7 +95,7 @@ async function networkFirst(request) {
     const res = await Promise.race([
       fetch(request),
       new Promise((resolve, reject) => setTimeout(async () => {
-        const cached = await caches.match(request);
+        const cached = await caches.match(request, { ignoreSearch: true });
         cached ? resolve(cached) : reject(new Error('timeout'));
       }, 4000))
     ]);
@@ -95,7 +105,7 @@ async function networkFirst(request) {
     }
     return withIsolationHeaders(res);
   } catch (err) {
-    const cached = await caches.match(request, { ignoreSearch: request.mode === 'navigate' });
+    const cached = await caches.match(request, { ignoreSearch: true });
     if (cached) return withIsolationHeaders(cached);
     if (request.mode === 'navigate') {
       const shell = await caches.match('./index.html');
