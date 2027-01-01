@@ -4,6 +4,7 @@ import { tokenize, searchBM25 } from '../js/search.js';
 import { cleanTranscript, formatRuleBased, makeTitle, applyDictionary } from '../js/cleanup.js';
 import { buildNotePrompt, buildAskPrompt, getAllModes } from '../js/prompts.js';
 import { computeInsights, streaks, localDayKey, entrySeconds } from '../js/insights.js';
+import { createVad } from '../js/vad.js';
 
 test('tokenize keeps Unicode letters and drops stop words', () => {
   const t = tokenize('The kubernetes cluster है और यह strong');
@@ -82,4 +83,23 @@ test('insights compute', () => {
 
 test('entry seconds fall back to the WPM estimate', () => {
   assert.ok(entrySeconds({ body: 'word '.repeat(130), raw: '' }) >= 55);
+});
+
+test('vad flags a real utterance and reports silence after it ends', () => {
+  const vad = createVad();
+  for (let i = 0; i < 60; i++) vad.feed(0.002, 16.7); // room tone settles the floor
+  for (let i = 0; i < 60; i++) vad.feed(0.08, 16.7); // about a second of speech
+  assert.ok(vad.speaking(), 'speech should be active');
+  for (let i = 0; i < 60; i++) vad.feed(0.002, 16.7); // about a second of quiet
+  assert.ok(!vad.speaking(), 'speech should have ended');
+  assert.ok(vad.speechSeen(), 'a finished utterance should be seen');
+  assert.ok(vad.silenceMs() > 0, 'silence timer should be running');
+});
+
+test('vad ignores a single loud blip as speech', () => {
+  const vad = createVad();
+  for (let i = 0; i < 60; i++) vad.feed(0.002, 16.7);
+  vad.feed(0.08, 16.7); // one loud frame
+  for (let i = 0; i < 120; i++) vad.feed(0.002, 16.7);
+  assert.ok(!vad.speechSeen(), 'a single loud frame is not speech');
 });

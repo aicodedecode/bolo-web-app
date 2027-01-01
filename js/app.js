@@ -12,6 +12,9 @@
  * v1.2.6: the download prompt is answered once. Don't ask again persists in
  * settings, Not now holds for the session, notes still save with rule-based
  * cleanup when AI is off, and downloading from Settings clears the choice.
+ * v1.2.7: the pause hint reacts to real speech end (adaptive energy VAD riding the
+ * waveform analyser, zero downloads) and an opt-in auto-save after a long pause;
+ * the fixed 15-second mic-muted hint stays as the fallback before any speech.
  * leaving the UI listening against a dead engine; recorder shows the reason inline.
  */
 
@@ -25,6 +28,7 @@ import { isPackCached, downloadPack, getPack } from './asr/packs.js';
 import { getBestMimeType, formatDuration } from './asr/helper.js';
 import { hasTinyASRWasm } from './asr/engine.js';
 import { streaks } from './insights.js';
+import { createVad } from './vad.js';
 import { state, saveSettings, applyTheme } from './state.js';
 import { ICONS, escapeHtml, formatDate, uid, showToast, wordCount, modalResolver, confirmModelDownload } from './ui.js';
 import { renderNotesView } from './views/notes.js';
@@ -132,15 +136,16 @@ async function startRecording(onUpdate, targetKind = 'note') {
       if (!started) return;
     }
 
+    state.vad = createVad();
+    state.pauseHintShown = false;
+    state.autoStopFired = false;
     state.isRecording = true;
     state.timerInterval = setInterval(() => {
       state.recordSeconds++;
       const timerEl = document.getElementById('recordTimer');
       if (timerEl) timerEl.textContent = formatDuration(state.recordSeconds);
-      if (state.recordSeconds === 15 && !state.liveTranscript) {
-        const hintEl = document.querySelector('.rec-hint');
-        if (hintEl) hintEl.textContent = 'Still listening. Check that your mic is not muted.';
-      }
+      updatePauseHint();
+      maybeAutoStop();
     }, 1000);
     updateEngineBadge();
     render();
@@ -155,6 +160,44 @@ async function startRecording(onUpdate, targetKind = 'note') {
   } finally {
     state.recordStarting = false;
   }
+}
+
+// The pause hint reacts to actual speech instead of the clock. Once real speech
+// has been detected and 2.5 s of quiet follow it, offer to save; when talking
+// resumes the hint resets. Before any speech, the old 15-second mic-muted hint
+// still applies.
+function updatePauseHint() {
+  const hintEl = document.querySelector('.rec-hint');
+  if (!hintEl) return;
+  const vad = state.vad;
+  if (vad && vad.speaking()) {
+    if (state.pauseHintShown) {
+      state.pauseHintShown = false;
+      hintEl.textContent = 'Listening \u00b7 tap to save';
+    }
+    return;
+  }
+  if (vad && vad.speechSeen() && vad.silenceMs() >= 2500) {
+    if (!state.pauseHintShown) {
+      state.pauseHintShown = true;
+      hintEl.textContent = 'Paused. Tap stop to save, or keep talking.';
+    }
+    return;
+  }
+  if (state.recordSeconds === 15 && !state.liveTranscript) {
+    hintEl.textContent = 'Still listening. Check that your mic is not muted.';
+  }
+}
+
+// Opt-in auto-save: after 5 s of quiet following real speech, stop and save.
+// Talking during the window cancels it; fires once per recording.
+function maybeAutoStop() {
+  if (!state.settings.autoStop || state.autoStopFired) return;
+  const vad = state.vad;
+  if (!vad || !vad.speechSeen() || vad.speaking() || vad.silenceMs() < 5000) return;
+  state.autoStopFired = true;
+  showToast('Saved automatically after the pause.');
+  stopRecording(state.recordTarget);
 }
 
 // A fatal mic or recognition error (permission denied, no mic, network): tear the
@@ -207,6 +250,7 @@ function startWaveform(stream) {
   src.connect(analyser);
   const data = new Uint8Array(analyser.fftSize);
   const levels = [];
+  let lastVadAt = performance.now();
 
   const draw = () => {
     if (!state.isRecording) return;
@@ -218,7 +262,13 @@ function startWaveform(stream) {
       analyser.getByteTimeDomainData(data);
       let sum = 0;
       for (let i = 0; i < data.length; i++) { const v = (data[i] - 128) / 128; sum += v * v; }
-      const rms = Math.min(1, Math.sqrt(sum / data.length) * 4.5);
+      const rawRms = Math.sqrt(sum / data.length);
+      const rms = Math.min(1, rawRms * 4.5);
+      if (state.vad) {
+        const t = performance.now();
+        state.vad.feed(rawRms, t - lastVadAt);
+        lastVadAt = t;
+      }
       const micBtn = document.querySelector('.mic-btn');
       if (micBtn) micBtn.style.setProperty('--mic-level', rms.toFixed(3));
       const bar = 3 * dpr, gap = 3 * dpr, n = Math.floor(cw / (bar + gap));

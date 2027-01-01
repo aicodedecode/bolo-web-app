@@ -21,7 +21,8 @@ const DEFAULT_SETTINGS = {
   supabaseKey: '',
   supabaseTable: 'bolo_entries',
   dismissedNotice: false,
-  aiDeclined: false
+  aiDeclined: false,
+  autoStop: false
 };
 
 const MOODS = ['Calm', 'Focused', 'Tired', 'Grateful', 'Stressed', 'Energized'];
@@ -44,6 +45,9 @@ const state = {
   recordError: '',
   rafId: null,
   audioCtx: null,
+  vad: null,
+  pauseHintShown: false,
+  autoStopFired: false,
   engine: new SpeechEngine(),
   engineMode: 'webspeech',
   askQuestion: '',

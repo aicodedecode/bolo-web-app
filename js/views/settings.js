@@ -123,6 +123,16 @@ async function renderSettingsView(main) {
     </section>
 
     <section class="card settings-grid">
+    <section class="card settings-grid">
+      <h2 class="card-title">Recording</h2>
+      <label style="display:flex; gap:10px; align-items:center;">
+        <input type="checkbox" id="autoStopChk" ${state.settings.autoStop ? 'checked' : ''} />
+        <span>Stop and save automatically when I stop talking</span>
+      </label>
+      <p class="field-help">Saves about 5 seconds after speech ends. Leave it off to always stop by hand.</p>
+    </section>
+
+    <section class="card settings-grid">
       <h2 class="card-title">Journal Passcode Lock</h2>
       <p class="field-help">Stored locally as a salted PBKDF2 hash (150,000 iterations). A privacy curtain over the Journal tab, not device security: entries stay unencrypted in this browser, so use this on a device you control.</p>
       <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
@@ -212,7 +222,8 @@ async function renderSettingsView(main) {
       shortcuts: document.getElementById('shortcuts').value,
       customRules: document.getElementById('customRules').value,
       webllmModel: document.getElementById('webllmModelSelect')?.value || state.settings.webllmModel,
-      reduceMotion: !!document.getElementById('reduceMotionChk')?.checked
+      reduceMotion: !!document.getElementById('reduceMotionChk')?.checked,
+      autoStop: !!document.getElementById('autoStopChk')?.checked
     });
     document.documentElement.classList.toggle('fx-reduce', !!document.getElementById('reduceMotionChk')?.checked);
     showToast('Settings saved.');
