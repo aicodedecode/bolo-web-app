@@ -1601,7 +1601,13 @@ window.addEventListener('hashchange', () => {
 }));
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    // A new version took over: reload once so HTML, CSS and JS all match.
+    if (hadController && !reloaded && !state.isRecording) { reloaded = true; location.reload(); }
+  });
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => reg.update()).catch(() => {});
 }
 
 state.route = parseRoute();
