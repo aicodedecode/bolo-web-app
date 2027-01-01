@@ -1,9 +1,23 @@
 {
   "name": "bolo-web-app",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "type": "module",
+  "description": "Bolo — private, offline-first voice notes with on-device speech recognition and local BM25 search",
   "scripts": {
-    "test": "node --test test/"
+    "test": "node --test test/",
+    "start": "npx http-server . -p 8080"
+  },
+  "keywords": [
+    "voice-notes",
+    "pwa",
+    "offline-first",
+    "speech-to-text",
+    "wasm"
+  ],
+  "author": "Abhit Tomar",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
   }
 }
