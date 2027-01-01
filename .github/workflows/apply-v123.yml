@@ -19,7 +19,7 @@ jobs:
           node-version: 20
       - name: Decode, verify, apply, test
         run: |
-          python3 -c "import base64,hashlib; d=base64.b64decode(open('.github/bd5-payload.b64').read()); h=hashlib.sha256(d).hexdigest(); assert h=='da258db0959118f0248abb01f62c8f4573e66b182d32ec4365f33fc688b712dd', 'sha mismatch: '+h; open('.github/bd5-apply.py','w').write(d.decode('utf-8'))"
+          python3 -c "import base64,hashlib; d=base64.b64decode(base64.b64decode(open('.github/bd5-payload.b64').read())); h=hashlib.sha256(d).hexdigest(); assert h=='66e20ce5b34c20836294d132c0752d071210a4e5cae8fb7c2c812b970e433e49', 'sha mismatch: '+h; open('.github/bd5-apply.py','w').write(d.decode('utf-8'))"
           BOLO_ROOT=$PWD python3 .github/bd5-apply.py
           npm test
       - name: Commit and push
