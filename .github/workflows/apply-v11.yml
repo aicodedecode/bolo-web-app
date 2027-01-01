@@ -1,4 +1,4 @@
-# stamp 2: retry v1.1 apply run
+# stamp 3: add workflows:write so the apply can push the updated Pages workflow
 name: Apply Bolo v1.1
 
 on:
@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: write
+  workflows: write
 
 jobs:
   apply:
