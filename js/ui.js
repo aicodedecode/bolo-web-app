@@ -127,6 +127,7 @@ function recorderHtml(btnId, idleLabel) {
       </div>
     </div>
     <p class="live-transcript ${rec ? 'is-recording' : ''} ${state.liveTranscript ? 'has-text' : ''}" dir="auto" id="liveTranscript">${escapeHtml(state.liveTranscript || (rec ? 'Listening…' : 'Your words appear here as you speak.'))}</p>
+    ${state.recordError && !rec ? `<p class="rec-error" role="alert">${escapeHtml(state.recordError)}</p>` : ''}
   `;
 }
 

@@ -40,6 +40,7 @@ const state = {
   timerInterval: null,
   recordSeconds: 0,
   liveTranscript: '',
+  recordError: '',
   rafId: null,
   audioCtx: null,
   engine: new SpeechEngine(),

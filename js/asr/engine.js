@@ -203,8 +203,8 @@ export class SpeechEngine {
         if (['no-speech', 'aborted'].includes(event.error)) return;
         state.active = false;
         const hint = {
-          'not-allowed': 'Microphone permission was denied.',
-          'audio-capture': 'No microphone available.',
+          'not-allowed': 'Mic blocked. Click the icon left of the address bar, set Microphone to Allow, then record again.',
+          'audio-capture': 'No microphone found. Connect one, or pick it in your browser sound settings, then record again.',
           network: 'Web Speech needs internet. Download a language model in Settings for offline dictation.'
         }[event.error];
         onError?.(new Error(hint || `Speech recognition error: ${event.error}`));

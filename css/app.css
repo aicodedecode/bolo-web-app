@@ -327,6 +327,16 @@ code, kbd { font-family: var(--font-mono); font-size: 0.88em; }
 }
 .live-transcript.has-text, .live-transcript.is-recording { color: var(--ink); text-align: left; }
 .live-transcript.is-recording { color: var(--ink); }
+.rec-error {
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-tint);
+  border: 1px solid rgba(240, 68, 44, 0.28);
+  color: var(--accent);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
 
 .recorder-foot {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;

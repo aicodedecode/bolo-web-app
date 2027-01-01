@@ -3,6 +3,8 @@
  * sync tombstones, multi-file backup export, dir="auto" for RTL transcripts,
  * audio object-URL cleanup, journal prompt off-by-one fix.
  * Views live in ./views/*.js; shared state in ./state.js; UI helpers in ./ui.js.
+ * v1.2.3: fatal mic/recognition errors abort the recording at once instead of
+ * leaving the UI listening against a dead engine; recorder shows the reason inline.
  */
 
 import { saveEntry, listEntries, deleteEntry, saveAudio, getAudio } from './db.js';
@@ -79,7 +81,8 @@ async function startRecording(onUpdate, targetKind = 'note') {
     }
     state.audioChunks = [];
     state.liveTranscript = '';
-  state.recordSeconds = 0;
+    state.recordSeconds = 0;
+    state.recordError = '';
     state.recordTarget = targetKind;
     state.mediaRecorder = null;
     state.audioStream = null;
@@ -116,7 +119,7 @@ async function startRecording(onUpdate, targetKind = 'note') {
       // Web Speech owns the microphone itself; on Android a parallel getUserMedia stream starves it
       const started = state.engine.startWebSpeech(state.settings.packId, {
         onPartial,
-        onError: (err) => showToast(err.message)
+        onError: (err) => abortRecording(err.message)
       });
       if (!started) return;
     }
@@ -126,18 +129,52 @@ async function startRecording(onUpdate, targetKind = 'note') {
       state.recordSeconds++;
       const timerEl = document.getElementById('recordTimer');
       if (timerEl) timerEl.textContent = formatDuration(state.recordSeconds);
+      if (state.recordSeconds === 15 && !state.liveTranscript) {
+        const hintEl = document.querySelector('.rec-hint');
+        if (hintEl) hintEl.textContent = 'Still listening. Check that your mic is not muted.';
+      }
     }, 1000);
     updateEngineBadge();
     render();
     if (onUpdate) onUpdate();
   } catch (err) {
     const name = err && err.name;
-    showToast(name === 'NotAllowedError'
+    const msg = name === 'NotAllowedError'
       ? 'Microphone permission denied. Allow the mic for this site in browser settings.'
-      : `Mic error: ${err.message}`);
+      : `Mic error: ${err.message}`;
+    state.recordError = msg;
+    showToast(msg);
   } finally {
     state.recordStarting = false;
   }
+}
+
+// A fatal mic or recognition error (permission denied, no mic, network): tear the
+// recording down at once instead of leaving the UI listening against a dead engine.
+function abortRecording(message) {
+  if (!state.isRecording) { if (message) showToast(message); return; }
+  state.isRecording = false;
+  clearInterval(state.timerInterval);
+  cancelAnimationFrame(state.rafId);
+  try { state.engine.stopWebSpeech(); } catch (err) { /* ignore */ }
+  const mr = state.mediaRecorder;
+  if (mr && mr.state !== 'inactive') { try { mr.stop(); } catch (err) { /* ignore */ } }
+  state.mediaRecorder = null;
+  if (state.audioStream) {
+    state.audioStream.getTracks().forEach((t) => t.stop());
+    state.audioStream = null;
+  }
+  if (state.audioCtx) {
+    state.audioCtx.close().catch(() => {});
+    state.audioCtx = null;
+  }
+  state.audioChunks = [];
+  state.liveTranscript = '';
+  state.recordSeconds = 0;
+  state.recordError = message || '';
+  updateEngineBadge();
+  if (message) showToast(message);
+  render();
 }
 
 function startWaveformLater(stream) {
