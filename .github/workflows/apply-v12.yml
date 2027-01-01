@@ -1,9 +1,9 @@
-name: Apply Bolo v1.2.1 notes fix
+name: Apply Bolo v1.2.2 import fixes
 
 on:
   push:
     branches: ["main"]
-    paths: [".github/bd3-payload.b64", ".github/workflows/apply-v12.yml"]
+    paths: [".github/bd4-payload.b64", ".github/workflows/apply-v12.yml"]
   workflow_dispatch:
 
 permissions:
@@ -19,18 +19,18 @@ jobs:
           node-version: 20
       - name: Decode, verify, apply, test
         run: |
-          python3 -c "import base64,hashlib; d=base64.b64decode(open('.github/bd3-payload.b64').read()); h=hashlib.sha256(d).hexdigest(); assert h=='e91121e69669b003cd2e805bc41da184726a159a0e3d6b60ea433550e385ad54', 'sha mismatch: '+h; open('.github/bd3-apply.py','w').write(d.decode('utf-8'))"
-          BOLO_ROOT=$PWD python3 .github/bd3-apply.py
+          python3 -c "import base64,hashlib; d=base64.b64decode(open('.github/bd4-payload.b64').read()); h=hashlib.sha256(d).hexdigest(); assert h=='1bbfbaccdaa9c0e5fd9510c41823861aa06db21f7322d02cda137e9086087e1e', 'sha mismatch: '+h; open('.github/bd4-apply.py','w').write(d.decode('utf-8'))"
+          BOLO_ROOT=$PWD python3 .github/bd4-apply.py
           npm test
       - name: Commit and push
         run: |
           git config user.name "Abhit Tomar"
           git config user.email "aiprofit.in@gmail.com"
           git add -A
-          git commit -m "v1.2.1: fix missing listEntries import in notes.js" || echo "nothing to commit"
+          git commit -m "v1.2.2: fix remaining missing module imports (app.js, ui.js, notes.js)" || echo "nothing to commit"
           git push origin HEAD:main
       - name: Remove scaffolding
         run: |
-          git rm -q .github/bd3-apply.py .github/bd3-payload.b64 || true
-          git commit -m "chore: remove v1.2.1 apply scaffolding" || echo "nothing to commit"
+          git rm -q .github/bd4-apply.py .github/bd4-payload.b64 || true
+          git commit -m "chore: remove v1.2.2 apply scaffolding" || echo "nothing to commit"
           git push origin HEAD:main
