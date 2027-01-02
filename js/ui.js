@@ -187,7 +187,8 @@ function recorderHtml(btnId, idleLabel) {
 
 function engineChipHtml() {
   const off = state.engineMode === 'tinyasr';
-  return `<span class="engine-chip ${off ? 'is-offline' : ''}"><span class="status-dot"></span>${off ? 'Offline' : 'Online'} · ${escapeHtml(getPack(state.settings.packId).label.split(' (')[0])}</span>`;
+  const label = off ? 'Offline' : state.engineMode === 'idle' ? 'Checking' : 'Online';
+  return `<span class="engine-chip ${off ? 'is-offline' : ''}"><span class="status-dot"></span>${label} · ${escapeHtml(getPack(state.settings.packId).label.split(' (')[0])}</span>`;
 }
 
 export { ICONS, escapeHtml, formatAnswerWithCitations, wordCount, formatDate, greeting, uid, showToast, openConfirmModal, confirmModelDownload, recorderHtml, engineChipHtml, modalResolver };

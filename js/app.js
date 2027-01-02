@@ -44,6 +44,7 @@ async function updateEngineBadge() {
   const badge = document.getElementById('engineStatus');
   const text = document.getElementById('engineStatusText');
   if (!badge || !text) return;
+  const prevMode = state.engineMode;
   const mode = await state.engine.detectMode(state.settings.packId);
   state.engineMode = mode;
   // warm the offline model up so the first recording starts listening immediately
@@ -61,6 +62,10 @@ async function updateEngineBadge() {
   } else {
     text.textContent = 'Upload / manual mode';
   }
+  // The first paint runs before detectMode resolves, so the engine chip and
+  // the model banner can show a stale mode for the whole session. Repaint
+  // the current view once the real mode lands.
+  if (prevMode !== mode && !state.isRecording) render();
 }
 
 /* Recording */

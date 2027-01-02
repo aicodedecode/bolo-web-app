@@ -51,7 +51,7 @@ const state = {
   autoStopFired: false,
   autoModelStarted: false,
   engine: new SpeechEngine(),
-  engineMode: 'webspeech',
+  engineMode: 'idle',
   askQuestion: '',
   askAnswer: '',
   askResults: [],
