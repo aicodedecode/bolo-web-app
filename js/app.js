@@ -199,7 +199,7 @@ function updatePauseHint() {
 function maybeAutoStop() {
   if (!state.settings.autoStop || state.autoStopFired) return;
   const vad = state.vad;
-  if (!vad || !vad.speechSeen() || vad.speaking() || vad.silenceMs() < 5000) return;
+  if (!vad || !vad.speechSeen() || vad.speaking() || vad.silenceMs() < 3000) return;
   state.autoStopFired = true;
   showToast('Saved automatically after the pause.');
   stopRecording(state.recordTarget);
@@ -264,6 +264,29 @@ function fixWebmDuration(audio) {
   };
   if (audio.readyState >= 1) heal();
   else audio.addEventListener('loadedmetadata', heal, { once: true });
+}
+
+/* Auto-download the offline model in the background on first load so new users
+   never face a download prompt. One time; skipped for data-saver users and
+   browsers that cannot run the offline engine. Starts after the app settles. */
+function autoDownloadPack() {
+  if (navigator.connection && navigator.connection.saveData) return;
+  setTimeout(async () => {
+    if (state.isRecording || state.autoModelStarted) return;
+    const packId = state.settings.packId;
+    const pack = getPack(packId);
+    try {
+      if (!(await hasTinyASRWasm())) return;
+      if (await isPackCached(packId)) return;
+      state.autoModelStarted = true;
+      showToast(`Downloading the ${pack.label} model in the background (${pack.sizeMB} MB), one time for offline dictation.`, { duration: 7000 });
+      await downloadPack(packId, () => {});
+      showToast('Model saved. Offline dictation is ready.');
+      await updateEngineBadge();
+    } catch {
+      /* Silent: users can still download the model from Settings. */
+    }
+  }, 2500);
 }
 
 function startWaveform(stream) {
@@ -778,5 +801,6 @@ applyTheme();
 document.documentElement.classList.toggle('fx-reduce', !!state.settings.reduceMotion);
 updateEngineBadge();
 render();
+autoDownloadPack();
 
 export { updateEngineBadge, startRecording, stopRecording, runAskSearch, downloadMarkdown, computeStreak, renderEntryCard, bindEntryActions, render };

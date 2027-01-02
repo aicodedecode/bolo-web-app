@@ -130,7 +130,7 @@ async function renderSettingsView(main) {
         <input type="checkbox" id="autoStopChk" ${state.settings.autoStop ? 'checked' : ''} />
         <span>Stop and save automatically when I stop talking</span>
       </label>
-      <p class="field-help">Saves about 5 seconds after speech ends. Leave it off to always stop by hand.</p>
+      <p class="field-help">Saves about 3 seconds after you pause. Turn it off to always stop by hand.</p>
     </section>
 
     <section class="card settings-grid">

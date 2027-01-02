@@ -22,7 +22,8 @@ const DEFAULT_SETTINGS = {
   supabaseTable: 'bolo_entries',
   dismissedNotice: false,
   aiDeclined: false,
-  autoStop: false
+  autoStop: true,
+  autoStopMigrated: false
 };
 
 const MOODS = ['Calm', 'Focused', 'Tired', 'Grateful', 'Stressed', 'Energized'];
@@ -48,6 +49,7 @@ const state = {
   vad: null,
   pauseHintShown: false,
   autoStopFired: false,
+  autoModelStarted: false,
   engine: new SpeechEngine(),
   engineMode: 'webspeech',
   askQuestion: '',
@@ -64,6 +66,10 @@ function loadSettings() {
   try {
     const s = { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
     s.packId = normalizePackId(s.packId);
+    if (!s.autoStopMigrated) {
+      s.autoStop = true;
+      s.autoStopMigrated = true;
+    }
     return s;
   } catch {
     return { ...DEFAULT_SETTINGS };
