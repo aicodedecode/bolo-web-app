@@ -4,7 +4,8 @@ on:
   push:
     branches: ["main"]
     paths:
-      - ".github/bd11p00.b64"
+      - ".github/bd11p00a.b64"
+      - ".github/bd11p00b.b64"
       - ".github/bd11p01.b64"
       - ".github/bd11p02.b64"
       - ".github/bd11p03.b64"
@@ -24,7 +25,7 @@ jobs:
           node-version: 20
       - name: Assemble, verify, apply, test
         run: |
-          cat .github/bd11p00.b64 .github/bd11p01.b64 .github/bd11p02.b64 .github/bd11p03.b64 > .github/bd11-payload.b64
+          cat .github/bd11p00a.b64 .github/bd11p00b.b64 .github/bd11p01.b64 .github/bd11p02.b64 .github/bd11p03.b64 > .github/bd11-payload.b64
           python3 -c "import base64,hashlib; d=base64.b64decode(base64.b64decode(open('.github/bd11-payload.b64').read())); h=hashlib.sha256(d).hexdigest(); assert h=='ddd246ea7597ed74470334d44e6a5fe8043009943281d1a4cddd7960929e9f3f', 'sha mismatch: '+h; open('.github/bd11-apply.py','w').write(d.decode('utf-8'))"
           BOLO_ROOT=$PWD python3 .github/bd11-apply.py
           npm test
@@ -37,6 +38,6 @@ jobs:
           git push origin HEAD:main
       - name: Remove scaffolding
         run: |
-          git rm -q .github/bd11-apply.py .github/bd11-payload.b64 .github/bd11p00.b64 .github/bd11p01.b64 .github/bd11p02.b64 .github/bd11p03.b64 || true
+          git rm -q .github/bd11-apply.py .github/bd11-payload.b64 .github/bd11p00.b64 .github/bd11p00a.b64 .github/bd11p00b.b64 .github/bd11p01.b64 .github/bd11p02.b64 .github/bd11p03.b64 || true
           git commit -m "chore: remove v1.2.9 apply scaffolding" || echo "nothing to commit"
           git push origin HEAD:main
