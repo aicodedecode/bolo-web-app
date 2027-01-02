@@ -154,3 +154,98 @@
     animation: none; transition: none;
   }
 }
+
+/* --- v1.2.9 full craft pass ------------------------------------------------ */
+
+/* Genie pour: a deleted entry funnels off the bottom edge in thinning strips. */
+.fx-genie-host { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 70; }
+.fx-genie-strip {
+  position: fixed; margin: 0; pointer-events: none;
+  animation: fx-genie 520ms cubic-bezier(0.5, 0, 0.75, 0.4) both;
+  will-change: transform, opacity;
+}
+@keyframes fx-genie {
+  0% { transform: translateY(0) scale(1, 1); opacity: 1; filter: blur(0); }
+  55% { transform: translateY(calc(var(--fy, 60vh) * 0.55)) scale(0.7, 1.06) skewX(-3deg); opacity: 1; }
+  100% { transform: translateY(var(--fy, 60vh)) scale(0.16, 0.45); opacity: 0; filter: blur(2px); }
+}
+
+/* View switches travel on an arc: out dips and rises away, in counters it. */
+.main-content.fx-arc-out { animation: fx-arc-out 170ms cubic-bezier(0.4, 0, 1, 1) both; }
+.main-content.fx-arc-in { animation: fx-arc-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes fx-arc-out {
+  0% { opacity: 1; transform: none; }
+  45% { transform: translateY(10px) translateX(3px); }
+  100% { opacity: 0; transform: translateY(-16px) translateX(9px); }
+}
+@keyframes fx-arc-in {
+  0% { opacity: 0; transform: translateY(-18px) translateX(-9px); }
+  45% { opacity: 1; transform: translateY(7px) translateX(-3px); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* Edge glow: one sweep of light around the answer card when it lands. */
+.card.fx-edge { position: relative; }
+.card.fx-edge::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px;
+  background: conic-gradient(from var(--beam-angle, 0deg),
+    transparent 0deg, transparent 300deg, var(--accent, #F0442C) 340deg, transparent 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+          mask-composite: exclude;
+  animation: fx-edge-sweep 2.4s ease-out both; pointer-events: none;
+}
+@keyframes fx-edge-sweep {
+  0% { --beam-angle: 0deg; opacity: 0.9; }
+  75% { opacity: 0.55; }
+  100% { --beam-angle: 420deg; opacity: 0; }
+}
+
+/* Dialogs grow out of the control that opened them. */
+.modal-card.fx-grow {
+  animation: fx-grow 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: var(--fx-ox, 50%) var(--fx-oy, 40%);
+}
+@keyframes fx-grow { from { transform: scale(0.5); opacity: 0; } }
+.modal-backdrop { animation: fx-fade 180ms ease both; }
+@keyframes fx-fade { from { opacity: 0; } }
+
+/* Swipe left to delete: a danger strip waits under the card's right edge. */
+.entry-card { touch-action: pan-y; overflow: hidden; }
+.fx-swipe-zone {
+  position: absolute; top: 0; right: 0; bottom: 0; width: 84px;
+  display: flex; align-items: center; justify-content: flex-start; padding-left: 16px;
+  background: linear-gradient(90deg, transparent, rgba(240, 68, 44, 0.14) 35%, rgba(240, 68, 44, 0.30));
+  color: var(--accent, #F0442C);
+  opacity: 0; transform: translateX(10px);
+  transition: opacity 160ms var(--ease, ease), transform 160ms var(--ease, ease);
+  pointer-events: none; border-radius: inherit;
+}
+.fx-swipe-zone svg { width: 20px; height: 20px; }
+.entry-card.fx-swipe-arm .fx-swipe-zone { opacity: 1; transform: none; }
+.entry-card.fx-swiping { transition: transform 0ms; }
+.entry-card:not(.fx-swiping) { transition: transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+/* Settings: drawn tick on save, shake on an invalid field. */
+.fx-tick-svg { width: 15px; height: 15px; vertical-align: -2px; margin-right: 7px; }
+.fx-tick-svg path {
+  stroke-dasharray: 26; stroke-dashoffset: 26;
+  animation: fx-tick-draw 360ms 140ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes fx-tick-draw { to { stroke-dashoffset: 0; } }
+@keyframes fx-shake {
+  10%, 90% { transform: translateX(-1px); }
+  20%, 80% { transform: translateX(2px); }
+  30%, 50%, 70% { transform: translateX(-3px); }
+  40%, 60% { transform: translateX(3px); }
+}
+.input.fx-shake, .select.fx-shake { animation: fx-shake 380ms ease both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-genie-strip, .main-content.fx-arc-out, .main-content.fx-arc-in,
+  .modal-card.fx-grow, .fx-tick-svg path,
+  .input.fx-shake, .select.fx-shake { animation: none; }
+  .card.fx-edge::after { animation: none; opacity: 0; }
+  .entry-card:not(.fx-swiping) { transition: none; }
+}

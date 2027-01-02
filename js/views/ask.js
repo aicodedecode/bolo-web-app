@@ -24,7 +24,7 @@ async function renderAskView(main) {
     </section>
 
     ${state.askAnswer ? `
-      <section class="card">
+      <section class="card${state.askGlow ? ' fx-edge' : ''}">
         <h2 class="card-title">Answer</h2>
         <div class="ask-answer" dir="auto" id="askAnswerText">${formatAnswerWithCitations(state.askAnswer)}</div>
         ${state.askResults.length ? `
@@ -75,5 +75,6 @@ async function renderAskView(main) {
     if (state.isRecording) stopRecording('ask');
     else startRecording(() => {}, 'ask');
   });
+  state.askGlow = false;
 }
 export { renderAskView };

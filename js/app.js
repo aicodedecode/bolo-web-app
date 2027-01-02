@@ -22,7 +22,7 @@
  */
 
 import { saveEntry, listEntries, deleteEntry, saveAudio, getAudio } from './db.js';
-import { fxOrbsAfter, markPop, popClass, rollText } from './effects.js';
+import { fxOrbsAfter, markPop, popClass, rollText, fxGenieOut } from './effects.js';
 import { searchBM25 } from './search.js';
 import { getDictionaryTerms, makeTitle } from './cleanup.js';
 import { getAllModes } from './prompts.js';
@@ -396,6 +396,7 @@ async function runAskSearch(question) {
   const results = searchBM25(searchable, question, { topK: 5 });
   state.askResults = results;
   state.askAnswer = await answerQuestion(question, results, state.settings, (m) => showToast(m), confirmModelDownload);
+  state.askGlow = true;
 }
 
 function downloadMarkdown(entry) {
@@ -444,6 +445,7 @@ function renderEntryCard(entry) {
   const modeLabel = allModes.find((m) => m.id === entry.mode)?.label || entry.mode || 'clean';
   return `
     <article class="entry-card${popClass(entry.id)}" data-id="${escapeHtml(entry.id)}">
+      <div class="fx-swipe-zone" aria-hidden="true">${ICONS.trash}</div>
       <div class="entry-meta">
         <span>${escapeHtml(formatDate(entry.createdAt))}</span>
         <span class="entry-tag">${escapeHtml(modeLabel)}</span>
@@ -572,7 +574,8 @@ function bindEntryActions(container) {
       if (target) downloadMarkdown(target);
     });
 
-    card.querySelector('[data-action="delete"]')?.addEventListener('click', async () => {
+    const doDelete = async () => {
+      fxGenieOut(card);
       const entries = await listEntries();
       const backupEntry = entries.find((x) => x.id === id);
       const backupAudio = backupEntry?.hasAudio ? await getAudio(id) : null;
@@ -597,7 +600,42 @@ function bindEntryActions(container) {
           }
         });
       }
+    };
+
+    card.querySelector('[data-action="delete"]')?.addEventListener('click', doDelete);
+
+    /* Swipe left to delete: reveal the danger strip, spring back under the
+       threshold, run the same delete flow (with its undo toast) past it. */
+    const interactiveSel = 'button, a, input, select, textarea, audio, [contenteditable="true"]';
+    let swipeX0 = 0, swipeY0 = 0, swipeDx = 0, swiping = false, swipeHoriz = false;
+    card.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (e.target.closest(interactiveSel)) return;
+      swipeX0 = e.clientX; swipeY0 = e.clientY; swipeDx = 0; swiping = true; swipeHoriz = false;
+      card.classList.add('fx-swiping');
     });
+    card.addEventListener('pointermove', (e) => {
+      if (!swiping) return;
+      const mx = e.clientX - swipeX0, my = e.clientY - swipeY0;
+      if (!swipeHoriz) {
+        if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+        swipeHoriz = Math.abs(mx) > Math.abs(my) * 1.3;
+        if (!swipeHoriz) { swiping = false; card.classList.remove('fx-swiping'); return; }
+        try { card.setPointerCapture(e.pointerId); } catch (err) { /* capture is best-effort */ }
+      }
+      swipeDx = Math.min(0, Math.max(-84, mx));
+      card.style.transform = 'translateX(' + swipeDx + 'px)';
+      card.classList.toggle('fx-swipe-arm', swipeDx < -52);
+    });
+    const endSwipe = () => {
+      if (!swiping) return;
+      swiping = false;
+      card.classList.remove('fx-swiping', 'fx-swipe-arm');
+      card.style.transform = '';
+      if (swipeDx <= -64) { swipeDx = 0; doDelete(); }
+    };
+    card.addEventListener('pointerup', endSwipe);
+    card.addEventListener('pointercancel', endSwipe);
   });
 }
 
@@ -662,9 +700,24 @@ function render() {
 }
 
 window.addEventListener('hashchange', () => {
-  state.route = parseRoute();
-  window.scrollTo(0, 0);
-  render();
+  const next = parseRoute();
+  if (next === state.route) { render(); return; }
+  const mainEl = document.getElementById('appMain');
+  const fxOff = document.documentElement.classList.contains('fx-reduce')
+    || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    || !mainEl || mainEl.dataset.arcPending;
+  if (fxOff) { state.route = next; window.scrollTo(0, 0); render(); return; }
+  mainEl.dataset.arcPending = '1';
+  mainEl.classList.add('fx-arc-out');
+  setTimeout(() => {
+    state.route = next;
+    window.scrollTo(0, 0);
+    render();
+    mainEl.classList.remove('fx-arc-out');
+    mainEl.classList.add('fx-arc-in');
+    delete mainEl.dataset.arcPending;
+    setTimeout(() => mainEl.classList.remove('fx-arc-in'), 380);
+  }, 170);
 });
 
 ['themeToggle', 'themeToggleMobile'].forEach((id) => document.getElementById(id)?.addEventListener('click', () => {

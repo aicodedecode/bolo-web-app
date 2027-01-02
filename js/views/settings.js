@@ -2,6 +2,7 @@
 
 import { state, saveSettings, derivePinRecord } from '../state.js';
 import { escapeHtml, showToast, openConfirmModal } from '../ui.js';
+import { fxShake, fxDoneTick } from '../effects.js';
 import { updateEngineBadge, render } from '../app.js';
 import { getStorageUsage, cleanOrphanedAudio, exportAllData, importEntries, wipeAllData, listAllAudio } from '../db.js';
 import { pushEntriesToSupabase, pullEntriesFromSupabase } from '../sync.js';
@@ -213,6 +214,13 @@ async function renderSettingsView(main) {
 
 
   document.getElementById('saveSettingsBtn')?.addEventListener('click', () => {
+    const urlInput = document.getElementById('openaiUrl');
+    const urlVal = urlInput.value.trim();
+    if (document.getElementById('aiProvider').value === 'openai' && urlVal && !/^https?:\/\//i.test(urlVal)) {
+      fxShake(urlInput);
+      showToast('Server Base URL must start with http:// or https://.');
+      return;
+    }
     saveSettings({
       aiProvider: document.getElementById('aiProvider').value,
       openaiUrl: document.getElementById('openaiUrl').value.trim(),
@@ -226,13 +234,18 @@ async function renderSettingsView(main) {
       autoStop: !!document.getElementById('autoStopChk')?.checked
     });
     document.documentElement.classList.toggle('fx-reduce', !!document.getElementById('reduceMotionChk')?.checked);
+    fxDoneTick(document.getElementById('saveSettingsBtn'));
     showToast('Settings saved.');
   });
 
   document.getElementById('addModeBtn')?.addEventListener('click', () => {
     const label = document.getElementById('newModeLabel').value.trim();
     const prompt = document.getElementById('newModePrompt').value.trim();
-    if (!label || !prompt) return showToast('Enter both a mode name and prompt.');
+    if (!label || !prompt) {
+      fxShake(document.getElementById('newModeLabel'));
+      fxShake(document.getElementById('newModePrompt'));
+      return showToast('Enter both a mode name and prompt.');
+    }
     const id = `custom-${Date.now()}`;
     saveSettings({ customModes: [...(state.settings.customModes || []), { id, label, prompt }] });
     showToast('Custom mode added.');

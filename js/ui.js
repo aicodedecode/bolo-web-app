@@ -3,6 +3,7 @@
 import { state, saveSettings } from './state.js';
 import { getPack } from './asr/packs.js';
 import { formatDuration } from './asr/helper.js';
+import { fxGrowFrom } from './effects.js';
 
 let toastTimer = null;
 function showToast(message, { actionLabel = null, onAction = null, duration = 3000 } = {}) {
@@ -40,6 +41,7 @@ function openConfirmModal(title, body, okLabel = 'Confirm') {
   b.textContent = body;
   ok.textContent = okLabel;
   backdrop.hidden = false;
+  fxGrowFrom(backdrop.querySelector('.modal-card'));
   cancel.focus();
 
   return new Promise((resolve) => {
@@ -75,6 +77,7 @@ function openModelDownloadModal(modelId, sizeMB) {
   b.textContent = `${String(modelId).replace(/-MLC$/, '')} is roughly ${sizeMB} MB, one time, stored only in this browser. Wi-Fi recommended.`;
   ok.textContent = 'Download model';
   backdrop.hidden = false;
+  fxGrowFrom(backdrop.querySelector('.modal-card'));
   cancel.focus();
 
   return new Promise((resolve) => {
