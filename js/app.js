@@ -172,6 +172,8 @@ async function startRecording(onUpdate, targetKind = 'note') {
 function updatePauseHint() {
   const hintEl = document.querySelector('.rec-hint');
   if (!hintEl) return;
+  const recBox = hintEl.closest('.recorder');
+  if (recBox) recBox.classList.toggle('is-paused', !!state.pauseHintShown);
   const vad = state.vad;
   if (vad && vad.speaking()) {
     if (state.pauseHintShown) {
@@ -277,6 +279,11 @@ function startWaveform(stream) {
       const bar = 3 * dpr, gap = 3 * dpr, n = Math.floor(cw / (bar + gap));
       levels.push(rms);
       while (levels.length > n) levels.shift();
+      if (!draw.peaks) draw.peaks = [];
+      const peaks = draw.peaks;
+      const prevPeak = peaks.length ? peaks[peaks.length - 1] : 0;
+      peaks.push(Math.max(rms, prevPeak - 0.012));
+      while (peaks.length > n) peaks.shift();
       const c = canvas.getContext('2d');
       c.clearRect(0, 0, cw, ch);
       const color = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#F0442C';
@@ -291,6 +298,15 @@ function startWaveform(stream) {
         c.beginPath();
         if (c.roundRect) c.roundRect(x, y, bar, h, r); else c.rect(x, y, bar, h);
         c.fill();
+        const pk = peaks[i];
+        if (pk !== undefined && pk > levels[i] + 0.02) {
+          const ph = Math.max(3 * dpr, pk * ch * 0.9);
+          const py = (ch - ph) / 2;
+          c.globalAlpha = 0.6;
+          c.fillRect(x, Math.max(0, py - 3 * dpr), bar, 2 * dpr);
+          c.fillRect(x, Math.min(ch - 2 * dpr, ch - py + dpr), bar, 2 * dpr);
+          c.globalAlpha = 0.25 + 0.75 * (i / levels.length);
+        }
       }
       c.globalAlpha = 1;
     }

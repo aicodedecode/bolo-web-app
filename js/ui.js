@@ -173,6 +173,7 @@ function recorderHtml(btnId, idleLabel) {
           <span class="mic-ic ${rec ? '' : 'is-on'}" aria-hidden="true">${ICONS.mic}</span>
           <span class="mic-ic ${rec ? 'is-on' : ''}" aria-hidden="true">${ICONS.stop}</span>
         </span>
+        <span class="fx-dotring" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<span style="--a:${i * 36}deg"></span>`).join('')}</span>
       </button>
       <div class="rec-meta">
         <span class="record-timer" id="recordTimer">${formatDuration(state.recordSeconds)}</span>
