@@ -1,3 +1,3 @@
 # Deploy stamp
 
-v1.3.4 worklet syntax fix deployed 2027-01-02 08:17 UTC.
+v1.4.0 file import deployed 2027-01-02 08:47 UTC.
