@@ -1,3 +1,3 @@
 # Deploy stamp
 
-v1.3.2 first-run auto-download + auto-stop default on deployed 2027-01-02 04:07 UTC.
+v1.3.3 noise gate on the transcription feed + per-mode saved toasts deployed 2027-01-02 04:14 UTC.
