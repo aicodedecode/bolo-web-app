@@ -1,0 +1,38 @@
+name: Apply Bolo v1.4.0 file import
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - ".github/v140p00.b64"
+      - ".github/workflows/apply-v140.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Assemble, verify, apply, test
+        run: |
+          python3 -c "import base64,hashlib; d=base64.b64decode(open('.github/v140p00.b64').read()); d=base64.b64decode(d); h=hashlib.sha256(d).hexdigest(); assert h=='6d51379f54cb7077d66dcfda36f84ddeca70bfaa35d32b2868d23ef2aa8b4815', 'sha mismatch: '+h; open('.github/v140-apply.py','w').write(d.decode('utf-8'))"
+          BOLO_ROOT=$PWD python3 .github/v140-apply.py
+          npm test
+      - name: Commit and push
+        run: |
+          git config user.name "Abhit Tomar"
+          git config user.email "aiprofit.in@gmail.com"
+          git add -A
+          git commit -m "v1.4.0: file import - drop or pick an audio/video file anywhere on the notes page, it decodes and transcribes on-device with live progress; no duplicate imports, 300 MB guard, file input resets after use" || echo "nothing to commit"
+          git push origin HEAD:main
+      - name: Remove scaffolding
+        run: |
+          git rm -q .github/v140-apply.py .github/v140p00.b64 || true
+          git commit -m "chore: remove v1.4.0 apply scaffolding" || echo "nothing to commit"
+          git push origin HEAD:main
