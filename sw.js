@@ -5,7 +5,7 @@
  * Same-origin asset matches ignore query strings, so ?v= cache busting is no
  * longer needed on three separate hand-edited lists.
  */
-const CACHE_NAME = 'bolo-shell-v1.4.1';
+const CACHE_NAME = 'bolo-shell-v1.4.2';
 const APP_SHELL = [
   './',
   './index.html',
