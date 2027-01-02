@@ -1,0 +1,38 @@
+name: Apply Bolo v1.3.4 worklet fix
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - ".github/v134p00.b64"
+      - ".github/workflows/apply-v134.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Assemble, verify, apply, test
+        run: |
+          python3 -c "import base64,hashlib; d=base64.b64decode(open('.github/v134p00.b64').read()); h=hashlib.sha256(d).hexdigest(); assert h=='38f2f859edd5ea431ea64b21fbe9abd96d749e2054776e6d13005e453f6cc277', 'sha mismatch: '+h; open('.github/v134-apply.py','w').write(d.decode('utf-8'))"
+          BOLO_ROOT=$PWD python3 .github/v134-apply.py
+          npm test
+      - name: Commit and push
+        run: |
+          git config user.name "Abhit Tomar"
+          git config user.email "aiprofit.in@gmail.com"
+          git add -A
+          git commit -m "v1.3.4: fix v1.3.3 worklet syntax error (noise-floor init sat outside the constructor, killing every offline recording with a blob SyntaxError); floor init moved into the constructor" || echo "nothing to commit"
+          git push origin HEAD:main
+      - name: Remove scaffolding
+        run: |
+          git rm -q .github/v134-apply.py .github/v134p00.b64 || true
+          git commit -m "chore: remove v1.3.4 apply scaffolding" || echo "nothing to commit"
+          git push origin HEAD:main
