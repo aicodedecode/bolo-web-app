@@ -15,8 +15,9 @@
 
 /* --- Save: spring pop on the card that was just saved ------------------- */
 @keyframes fx-pop {
-  0% { transform: scale(0.94) translateY(6px); opacity: 0; }
-  60% { transform: scale(1.02) translateY(0); opacity: 1; }
+  0% { transform: scale(0.94, 1.06) translateY(10px); opacity: 0; }
+  55% { transform: scale(1.04, 0.97) translateY(-2px); opacity: 1; }
+  78% { transform: scale(0.985, 1.01) translateY(0); }
   100% { transform: scale(1); opacity: 1; }
 }
 .entry-card.fx-pop { animation: fx-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
@@ -80,4 +81,76 @@
   .fx-bars { display: none; }
   .entry-card.fx-pop { animation: none; }
   .fx-orbs span { animation-duration: 2s; }
+}
+
+/* --- v1.2.8 craft pass --------------------------------------------------- */
+
+/* Lists cascade in. The card that just popped keeps fx-pop instead. */
+@keyframes fx-rise {
+  from { transform: translateY(10px); opacity: 0; }
+}
+.entry-card.fx-stagger { animation: fx-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+
+/* Odometer: values roll up when they change. */
+.record-timer, .entry-words { display: inline-block; }
+@keyframes fx-roll {
+  from { transform: translateY(0.42em); opacity: 0.25; }
+}
+.fx-roll { animation: fx-roll 180ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* Transcript becomes the note: body wipes in under the card's pop. */
+@keyframes fx-morph {
+  from { clip-path: inset(0 0 100% 0); transform: translateY(6px); opacity: 0.2; }
+  to { clip-path: inset(0 0 -10% 0); transform: none; opacity: 1; }
+}
+.entry-card.fx-pop .entry-body,
+.entry-card.fx-pop .todo-list { animation: fx-morph 620ms 140ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+
+/* Ring-to-checkbox: todo rows get a drawn ring, fill and a springing check. */
+.todo-row input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none;
+  width: 20px; height: 20px; margin-top: 1px; border-radius: 50%;
+  border: 2px solid var(--ink-faint, #B8B8B8); background: transparent;
+  position: relative; cursor: pointer; flex-shrink: 0;
+  transition: border-color 200ms var(--ease, ease), background 200ms var(--ease, ease);
+}
+.todo-row input[type="checkbox"]::after {
+  content: ""; position: absolute; left: 5.5px; top: 2.5px;
+  width: 5px; height: 9px; border-right: 2px solid #fff; border-bottom: 2px solid #fff;
+  transform: rotate(45deg) scale(0); transform-origin: center;
+  transition: transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.todo-row input[type="checkbox"]:checked {
+  border-color: var(--accent); background: var(--accent);
+  animation: fx-ring-pulse 380ms var(--ease, ease);
+}
+.todo-row input[type="checkbox"]:checked::after { transform: rotate(45deg) scale(1); }
+@keyframes fx-ring-pulse {
+  from { box-shadow: 0 0 0 0 rgba(240, 68, 44, 0.35); }
+  to { box-shadow: 0 0 0 9px rgba(240, 68, 44, 0); }
+}
+
+/* Mic icon swaps with a quarter-turn roll instead of an instant replace. */
+.mic-ic {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  opacity: 0; transform: rotate(-90deg) scale(0.55); pointer-events: none;
+  transition: opacity 220ms var(--ease, ease), transform 280ms var(--ease, ease);
+}
+.mic-ic.is-on { opacity: 1; transform: none; }
+
+/* Insights stat values rise in when the view opens. */
+@keyframes fx-stat {
+  from { transform: translateY(8px); opacity: 0; }
+}
+.stats-grid .stat-box { animation: fx-stat 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.stats-grid .stat-box:nth-child(2) { animation-delay: 70ms; }
+.stats-grid .stat-box:nth-child(3) { animation-delay: 140ms; }
+.stats-grid .stat-box:nth-child(4) { animation-delay: 210ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .entry-card.fx-stagger, .fx-roll,
+  .entry-card.fx-pop .entry-body, .entry-card.fx-pop .todo-list,
+  .todo-row input[type="checkbox"], .mic-ic, .stats-grid .stat-box {
+    animation: none; transition: none;
+  }
 }

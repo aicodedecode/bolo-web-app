@@ -15,11 +15,14 @@
  * v1.2.7: the pause hint reacts to real speech end (adaptive energy VAD riding the
  * waveform analyser, zero downloads) and an opt-in auto-save after a long pause;
  * the fixed 15-second mic-muted hint stays as the fallback before any speech.
+ * v1.2.8: craft pass from the transitions reel — staggered note lists, odometer
+ * rolls on timer and word count, ring-to-checkbox todo animation, mic-to-stop
+ * icon swap, squash-and-stretch save pop, transcript-to-note masked reveal.
  * leaving the UI listening against a dead engine; recorder shows the reason inline.
  */
 
 import { saveEntry, listEntries, deleteEntry, saveAudio, getAudio } from './db.js';
-import { fxOrbsAfter, markPop, popClass } from './effects.js';
+import { fxOrbsAfter, markPop, popClass, rollText } from './effects.js';
 import { searchBM25 } from './search.js';
 import { getDictionaryTerms, makeTitle } from './cleanup.js';
 import { getAllModes } from './prompts.js';
@@ -143,7 +146,7 @@ async function startRecording(onUpdate, targetKind = 'note') {
     state.timerInterval = setInterval(() => {
       state.recordSeconds++;
       const timerEl = document.getElementById('recordTimer');
-      if (timerEl) timerEl.textContent = formatDuration(state.recordSeconds);
+      if (timerEl) rollText(timerEl, formatDuration(state.recordSeconds));
       updatePauseHint();
       maybeAutoStop();
     }, 1000);
@@ -492,7 +495,7 @@ function bindEntryActions(container) {
       await saveEntry(target);
       const wc = card.querySelector('.entry-words');
       const count = wordCount(next);
-      if (wc) wc.textContent = `${count} ${count === 1 ? 'word' : 'words'}`;
+      if (wc) rollText(wc, `${count} ${count === 1 ? 'word' : 'words'}`);
       showToast('Saved.');
     });
 

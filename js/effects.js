@@ -61,3 +61,14 @@ export function popClass(id) {
 document.addEventListener('play', (e) => { if (isEntryAudio(e.target)) startViz(e.target); }, true);
 document.addEventListener('pause', (e) => { if (isEntryAudio(e.target)) stopViz(); }, true);
 document.addEventListener('ended', (e) => { if (e.target instanceof HTMLAudioElement) stopViz(); }, true);
+
+/* Roll a value into place when it changes (odometer feel). */
+export function rollText(el, text) {
+  if (!el || el.textContent === text) return;
+  el.textContent = text;
+  if (document.documentElement.classList.contains('fx-reduce')) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  el.classList.remove('fx-roll');
+  void el.offsetWidth;
+  el.classList.add('fx-roll');
+}

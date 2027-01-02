@@ -25,6 +25,12 @@ function renderFilteredNotesList() {
 
   if (entries.length) {
     listEl.innerHTML = entries.map(renderEntryCard).join('');
+    Array.from(listEl.children).forEach((el, i) => {
+      if (i < 14 && !el.classList.contains('fx-pop')) {
+        el.classList.add('fx-stagger');
+        el.style.animationDelay = `${Math.min(i * 45, 400)}ms`;
+      }
+    });
     bindEntryActions(listEl);
   } else if (state.searchQuery.trim() || state.filterMode !== 'all') {
     listEl.innerHTML = `<div class="empty-state"><p>No notes match your current filter.</p></div>`;

@@ -166,7 +166,10 @@ function recorderHtml(btnId, idleLabel) {
       <button type="button" class="mic-btn" id="${btnId}" aria-label="${rec ? 'Stop and save' : escapeHtml(idleLabel)}">
         <span class="mic-ring" aria-hidden="true"></span>
         <span class="mic-ring mic-ring-2" aria-hidden="true"></span>
-        <span class="mic-core">${rec ? ICONS.stop : ICONS.mic}</span>
+        <span class="mic-core">
+          <span class="mic-ic ${rec ? '' : 'is-on'}" aria-hidden="true">${ICONS.mic}</span>
+          <span class="mic-ic ${rec ? 'is-on' : ''}" aria-hidden="true">${ICONS.stop}</span>
+        </span>
       </button>
       <div class="rec-meta">
         <span class="record-timer" id="recordTimer">${formatDuration(state.recordSeconds)}</span>
