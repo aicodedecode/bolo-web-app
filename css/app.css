@@ -660,3 +660,8 @@ summary.card-title::-webkit-details-marker { display: none; }
 .rec-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; display: inline-block; }
 .btn-record .rec-dot { animation: blink 1.2s infinite; }
 .filter-pills { margin-bottom: 12px; }
+
+/* File import: drop anywhere on the notes page */
+.drop-hint { margin: 12px 4px 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-faint); text-align: center; }
+.recorder-card.drop-hover { outline: 2px dashed var(--accent); outline-offset: -2px; box-shadow: 0 0 0 6px var(--accent-tint); }
+.recorder-card.drop-hover .mic-ring { animation-play-state: paused; }
