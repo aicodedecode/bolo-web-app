@@ -244,6 +244,28 @@ function startWaveformLater(stream) {
   setTimeout(() => { if (state.isRecording) startWaveform(stream); }, 0);
 }
 
+/* MediaRecorder webm recordings carry no duration metadata, so players report
+   duration as Infinity: the seek bar renders full and the timer shows a
+   nonsense 1-2s readout while the audio plays on. Seeking to a huge time
+   forces the browser to compute the real duration; we then jump back to 0 and
+   resume playback. Applied on every play so old recordings heal too. */
+function fixWebmDuration(audio) {
+  if (!audio) return;
+  const heal = () => {
+    if (!audio.duration || isFinite(audio.duration)) return;
+    audio.muted = true;
+    audio.currentTime = 1e101;
+    audio.ontimeupdate = () => {
+      audio.ontimeupdate = null;
+      audio.currentTime = 0;
+      audio.muted = false;
+      audio.play().catch(() => {});
+    };
+  };
+  if (audio.readyState >= 1) heal();
+  else audio.addEventListener('loadedmetadata', heal, { once: true });
+}
+
 function startWaveform(stream) {
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   const ctx = new AudioCtx();
@@ -528,6 +550,7 @@ function bindEntryActions(container) {
         state.activeAudioUrls.set(id, url);
       }
       slot.innerHTML = `<audio class="entry-audio" controls autoplay src="${url}"></audio>`;
+      fixWebmDuration(slot.querySelector('audio'));
     });
 
     card.querySelector('[data-action="rewrite"]')?.addEventListener('change', async (e) => {
