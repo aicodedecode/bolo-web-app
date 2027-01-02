@@ -443,7 +443,12 @@ async function stopRecording(targetKind = state.recordTarget) {
   }
   state.liveTranscript = '';
   state.journalTags = '';
-  showToast(targetKind === 'journal' ? 'Journal entry saved.' : 'Note saved.');
+  const savedToast = targetKind === 'journal' ? 'Journal entry saved.'
+    : chosenMode === 'todos' ? 'To-dos saved.'
+    : chosenMode === 'bullets' ? 'Key points saved.'
+    : chosenMode === 'email' ? 'Email draft saved.'
+    : 'Note saved.';
+  showToast(savedToast);
   await minOrbDelay(stopShownAt);
   render();
   return entry;

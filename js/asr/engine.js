@@ -43,12 +43,15 @@ async function fetchWasm() {
   return b;
 }
 
-const WORKLET = `class P extends AudioWorkletProcessor{constructor(){super();this.r=sampleRate/16000;this.t=0;this.p=0;this.q=0;this.o=[]}
+/* Mic feed for the ASR worker: downsampled to 16 kHz; 40 ms chunks under the
+   adaptive noise floor are zeroed so room noise (fan, traffic, hum) is not
+   transcribed as words. Speech must clear the floor by 2.5x to pass. */
+const WORKLET = `class P extends AudioWorkletProcessor{constructor(){super();this.r=sampleRate/16000;this.t=0;this.p=0;this.q=0;this.o=[]};this.floor=0.004
 process(i){const c=i[0]&&i[0][0];if(!c)return true;const r=this.r,n=c.length,x=new Float32Array(n);
 for(let j=0;j<n;j++){const a=j>0?c[j-1]:this.p,b=c[j],d=j+1<n?c[j+1]:c[j];x[j]=r>=2?(a+b+d)/3:b}
 let t=this.t;while(t<n-1){const k=Math.floor(t),f=t-k,a=k<0?this.q:x[k];this.o.push(a+(x[k+1]-a)*f);t+=r}
 this.t=t-n;this.p=c[n-1];this.q=x[n-1];
-if(this.o.length>=640){const o=Float32Array.from(this.o);this.o=[];this.port.postMessage(o,[o.buffer])}return true}}
+if(this.o.length>=640){let o=Float32Array.from(this.o);this.o=[];let s=0;for(let j=0;j<o.length;j++)s+=o[j]*o[j];const rms=Math.sqrt(s/o.length);if(rms<this.floor*2.5){this.floor=Math.min(0.03,Math.max(0.0008,this.floor+(rms-this.floor)*0.08));o=new Float32Array(o.length)}else if(rms<this.floor*10){this.floor=Math.min(0.03,this.floor+(rms-this.floor)*0.01)}else{this.floor=Math.max(0.0008,this.floor*0.998)}this.port.postMessage(o,[o.buffer])}return true}}
 registerProcessor("bolo-16k",P)`;
 
 export class SpeechEngine {
