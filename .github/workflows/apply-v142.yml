@@ -1,0 +1,38 @@
+name: Apply Bolo v1.4.2 sticky sidebar fix
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - ".github/v142p00.b64"
+      - ".github/workflows/apply-v142.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Assemble, verify, apply, test
+        run: |
+          python3 -c "import base64,hashlib; d=base64.b64decode(open('.github/v142p00.b64').read()); d=base64.b64decode(d); h=hashlib.sha256(d).hexdigest(); assert h=='8f6d605bf328fb2194fd3f5b4c41a81d5479b86250ccf59efe648a14aae67567', 'sha mismatch: '+h; open('.github/v142-apply.py','w').write(d.decode('utf-8'))"
+          BOLO_ROOT=$PWD python3 .github/v142-apply.py
+          npm test
+      - name: Commit and push
+        run: |
+          git config user.name "Abhit Tomar"
+          git config user.email "aiprofit.in@gmail.com"
+          git add -A
+          git commit -m "v1.4.2: fix sticky sidebar - overflow-x hidden on body created a scroll container that silently disabled position sticky, so the sidebar scrolled away with long note lists and Settings ended up mid-page; switched to overflow-x clip, sidebar is align-self start with 100dvh and its own overflow scroll" || echo "nothing to commit"
+          git push origin HEAD:main
+      - name: Remove scaffolding
+        run: |
+          git rm -q .github/v142-apply.py .github/v142p00.b64 || true
+          git commit -m "chore: remove v1.4.2 apply scaffolding" || echo "nothing to commit"
+          git push origin HEAD:main
