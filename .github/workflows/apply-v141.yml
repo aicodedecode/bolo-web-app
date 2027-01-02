@@ -1,0 +1,38 @@
+name: Apply Bolo v1.4.1 engine chip fix
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - ".github/v141p00.b64"
+      - ".github/workflows/apply-v141.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Assemble, verify, apply, test
+        run: |
+          python3 -c "import base64,hashlib; d=base64.b64decode(open('.github/v141p00.b64').read()); d=base64.b64decode(d); h=hashlib.sha256(d).hexdigest(); assert h=='c9093ea3beaf8932b67febecfd5cb7f2e58945f8fab19068951472e6b97d3c94', 'sha mismatch: '+h; open('.github/v141-apply.py','w').write(d.decode('utf-8'))"
+          BOLO_ROOT=$PWD python3 .github/v141-apply.py
+          npm test
+      - name: Commit and push
+        run: |
+          git config user.name "Abhit Tomar"
+          git config user.email "aiprofit.in@gmail.com"
+          git add -A
+          git commit -m "v1.4.1: fix stale engine chip and model banner - the first paint ran before detectMode resolved, so the recorder chip said Online and the download banner reappeared all session even with the offline model active; updateEngineBadge now repaints the view when the real mode lands, chip shows Checking until then" || echo "nothing to commit"
+          git push origin HEAD:main
+      - name: Remove scaffolding
+        run: |
+          git rm -q .github/v141-apply.py .github/v141p00.b64 || true
+          git commit -m "chore: remove v1.4.1 apply scaffolding" || echo "nothing to commit"
+          git push origin HEAD:main
